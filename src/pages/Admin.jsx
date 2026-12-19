@@ -1,0 +1,1107 @@
+import { useEffect, useState } from "react";
+import { useNavigate, Link } from "react-router-dom";
+import {
+  LayoutDashboard,
+  Package,
+  Tags,
+  ClipboardList,
+  LogOut,
+  Plus,
+  Trash2,
+  Edit3,
+  Store,
+  Clock,
+  Wallet,
+  X,
+  Pencil,
+  Bell,
+  Volume2,
+  VolumeX,
+  ShoppingBag,
+} from "lucide-react";
+import api, { money, imageUrl } from "../api";
+
+function playOrderAlert() {
+  try {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return;
+    const context = new AudioContextClass();
+    const now = context.currentTime;
+    [660, 880].forEach((frequency, index) => {
+      const oscillator = context.createOscillator();
+      const gain = context.createGain();
+      oscillator.type = "sine";
+      oscillator.frequency.value = frequency;
+      gain.gain.setValueAtTime(0.0001, now + index * 0.16);
+      gain.gain.exponentialRampToValueAtTime(0.12, now + index * 0.16 + 0.025);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + index * 0.16 + 0.13);
+      oscillator.connect(gain);
+      gain.connect(context.destination);
+      oscillator.start(now + index * 0.16);
+      oscillator.stop(now + index * 0.16 + 0.14);
+    });
+    window.setTimeout(() => context.close(), 650);
+  } catch {
+    // Audio is optional; the visual order alert still appears.
+  }
+}
+
+const statusNames = {
+  pending: "در انتظار بررسی",
+  confirmed: "تأیید شده",
+  preparing: "در حال آماده‌سازی",
+  shipped: "ارسال شده",
+  delivered: "تحویل شده",
+  cancelled: "لغو شده",
+};
+
+export function AdminLogin() {
+  const [email, setEmail] = useState("admin@example.com");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const nav = useNavigate();
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      const { data } = await api.post("/admin/login", { email, password });
+      localStorage.setItem("daneh_admin_token", data.token);
+      nav("/admin");
+    } catch (err) {
+      setError(err.response?.data?.message || "ورود ناموفق بود.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="admin-login-page">
+      <form className="admin-login-card" onSubmit={submit}>
+        <div className="admin-logo">
+          <Store size={25} />
+        </div>
+        <span className="eyebrow">ABOTORAB ADMIN</span>
+        <h1>خوش برگشتی!</h1>
+        <p>برای مدیریت فروشگاه وارد شو.</p>
+        <label>
+          ایمیل
+          <input
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+            dir="ltr"
+          />
+        </label>
+        <label>
+          رمز عبور
+          <input
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+            dir="ltr"
+          />
+        </label>
+        {error && <div className="form-error">{error}</div>}
+        <button className="btn btn-primary full-btn" disabled={busy}>
+          {busy ? "در حال ورود..." : "ورود به پنل مدیریت"}
+        </button>
+        <Link to="/" className="continue-link">
+          بازگشت به فروشگاه
+        </Link>
+      </form>
+    </div>
+  );
+}
+
+export function Admin() {
+  const [tab, setTab] = useState("dashboard");
+  const [stats, setStats] = useState({});
+  const [products, setProducts] = useState([]);
+  const [cats, setCats] = useState([]);
+  const [orders, setOrders] = useState([]);
+  const [productModal, setProductModal] = useState(false);
+  const [categoryModal, setCategoryModal] = useState(false);
+  const [productEdit, setProductEdit] = useState(null);
+  const [categoryEdit, setCategoryEdit] = useState(null);
+  const [productForm, setProductForm] = useState({
+    name: "",
+    slug: "",
+    description: "",
+    price: "",
+    compareAtPrice: "",
+    image: "",
+    category: "",
+    stock: 20,
+    featured: false,
+    active: true,
+  });
+  const [categoryForm, setCategoryForm] = useState({
+    name: "",
+    slug: "",
+    description: "",
+    image: "",
+  });
+  const [productPreview, setProductPreview] = useState("");
+  const [categoryPreview, setCategoryPreview] = useState("");
+  const [uploading, setUploading] = useState(false);
+  const [message, setMessage] = useState("");
+  const [newOrderQueue, setNewOrderQueue] = useState([]);
+  const [soundEnabled, setSoundEnabled] = useState(
+    () => localStorage.getItem("abotorab_order_sound") !== "off"
+  );
+  const nav = useNavigate();
+
+  const load = async () => {
+    try {
+      const [s, p, c, o] = await Promise.all([
+        api.get("/admin/stats"),
+        api.get("/admin/products"),
+        api.get("/admin/categories"),
+        api.get("/admin/orders"),
+      ]);
+      setStats(s.data);
+      setProducts(p.data);
+      setCats(c.data);
+      setOrders(o.data);
+    } catch (e) {
+      if (e.response?.status === 401) {
+        localStorage.removeItem("daneh_admin_token");
+        nav("/admin/login");
+      }
+    }
+  };
+  useEffect(() => {
+    load();
+  }, []);
+
+  useEffect(() => {
+    const token = localStorage.getItem("daneh_admin_token");
+    if (!token) return undefined;
+    const controller = new AbortController();
+    const apiBase = (
+      import.meta.env.VITE_API_URL || "http://localhost:5000/api"
+    ).replace(/\/$/, "");
+    const streamUrl = `${apiBase}/admin/events`;
+
+    const connectStream = async () => {
+      try {
+        const response = await fetch(streamUrl, {
+          headers: { Authorization: `Bearer ${token}` },
+          signal: controller.signal,
+        });
+        if (!response.ok || !response.body)
+          throw new Error("اتصال اعلان‌ها برقرار نشد.");
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+        while (!controller.signal.aborted) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const blocks = buffer.split(/\r?\n\r?\n/);
+          buffer = blocks.pop() || "";
+          for (const block of blocks) {
+            const eventName = block.match(/^event:\s*(.+)$/m)?.[1]?.trim();
+            const dataLine = block.match(/^data:\s*(.+)$/m)?.[1];
+            if (eventName !== "order:new" || !dataLine) continue;
+            try {
+              const order = JSON.parse(dataLine);
+              setNewOrderQueue((queue) => [...queue, order]);
+              load();
+              if (soundEnabled) playOrderAlert();
+            } catch (error) {
+              console.warn("Invalid order notification payload:", error);
+            }
+          }
+        }
+      } catch (error) {
+        if (!controller.signal.aborted)
+          console.warn("Order notification stream:", error.message);
+      }
+    };
+    connectStream();
+    return () => controller.abort();
+  }, [soundEnabled]);
+
+  const openProduct = (product) => {
+    setProductEdit(product || null);
+    setProductForm(
+      product
+        ? {
+            ...product,
+            category: product.category?._id || product.category,
+            price: product.price,
+            compareAtPrice: product.compareAtPrice || 0,
+          }
+        : {
+            name: "",
+            slug: "",
+            description: "",
+            price: "",
+            compareAtPrice: "",
+            image: "",
+            category: cats[0]?._id || "",
+            stock: 20,
+            featured: false,
+            active: true,
+          }
+    );
+    setProductPreview(imageUrl(product?.image) || "");
+    setMessage("");
+    setProductModal(true);
+  };
+
+  const openCategory = (category) => {
+    setCategoryEdit(category || null);
+    setCategoryForm(
+      category
+        ? {
+            name: category.name || "",
+            slug: category.slug || "",
+            description: category.description || "",
+            image: category.image || "",
+          }
+        : { name: "", slug: "", description: "", image: "" }
+    );
+    setCategoryPreview(imageUrl(category?.image) || "");
+    setMessage("");
+    setCategoryModal(true);
+  };
+
+  const uploadImage = async (file, kind) => {
+    if (!file) return;
+    if (
+      !["image/jpeg", "image/png", "image/webp", "image/gif"].includes(
+        file.type
+      )
+    ) {
+      setMessage("فرمت تصویر باید JPG، PNG، WEBP یا GIF باشد.");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setMessage("حجم تصویر نباید بیشتر از ۵ مگابایت باشد.");
+      return;
+    }
+    const body = new FormData();
+    body.append("image", file);
+    setUploading(true);
+    setMessage("");
+    try {
+      const endpoint =
+        kind === "category" ? "/admin/upload/category" : "/admin/upload";
+      const { data } = await api.post(endpoint, body);
+      if (kind === "category") {
+        setCategoryForm((current) => ({ ...current, image: data.url }));
+        setCategoryPreview(imageUrl(data.url));
+      } else {
+        setProductForm((current) => ({ ...current, image: data.url }));
+        setProductPreview(imageUrl(data.url));
+      }
+    } catch (e) {
+      setMessage(e.response?.data?.message || "آپلود تصویر انجام نشد.");
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const saveProduct = async (e) => {
+    e.preventDefault();
+    try {
+      const payload = {
+        ...productForm,
+        price: Number(productForm.price),
+        compareAtPrice: Number(productForm.compareAtPrice) || 0,
+        stock: Number(productForm.stock),
+      };
+      if (productEdit)
+        await api.put(`/admin/products/${productEdit._id}`, payload);
+      else await api.post("/admin/products", payload);
+      setProductModal(false);
+      setMessage("محصول ذخیره شد.");
+      load();
+    } catch (e) {
+      setMessage(e.response?.data?.message || "ذخیره محصول انجام نشد.");
+    }
+  };
+
+  const saveCategory = async (e) => {
+    e.preventDefault();
+    try {
+      const payload = {
+        name: categoryForm.name.trim(),
+        slug: categoryForm.slug.trim().toLowerCase(),
+        description: categoryForm.description.trim(),
+        image: categoryForm.image,
+      };
+      if (categoryEdit)
+        await api.put(`/admin/categories/${categoryEdit._id}`, payload);
+      else await api.post("/admin/categories", payload);
+      setCategoryModal(false);
+      setMessage("دسته‌بندی ذخیره شد.");
+      await load();
+    } catch (e) {
+      setMessage(e.response?.data?.message || "ذخیره دسته‌بندی انجام نشد.");
+    }
+  };
+
+  const deleteProduct = async (id) => {
+    if (!confirm("از حذف این محصول مطمئنی؟")) return;
+    try {
+      await api.delete(`/admin/products/${id}`);
+      load();
+    } catch (e) {
+      setMessage(e.response?.data?.message || "حذف محصول انجام نشد.");
+    }
+  };
+
+  const deleteCategory = async (id) => {
+    if (!confirm("این دسته‌بندی حذف شود؟")) return;
+    try {
+      await api.delete(`/admin/categories/${id}`);
+      await load();
+    } catch (e) {
+      setMessage(e.response?.data?.message || "حذف دسته‌بندی انجام نشد.");
+    }
+  };
+
+  const changeStatus = async (id, status) => {
+    try {
+      await api.patch(`/admin/orders/${id}/status`, { status });
+      setMessage("وضعیت سفارش به‌روزرسانی شد.");
+      load();
+    } catch (e) {
+      setMessage(e.response?.data?.message || "تغییر وضعیت انجام نشد.");
+    }
+  };
+
+  return (
+    <div className="admin-shell">
+      <aside className="admin-sidebar">
+        <Link to="/" className="brand admin-brand">
+          <span className="brand-mark">
+            <Store />
+          </span>
+          <span>
+            ابوتراب<small>مدیریت فروشگاه</small>
+          </span>
+        </Link>
+        <div className="admin-nav">
+          {[
+            ["dashboard", LayoutDashboard, "داشبورد"],
+            ["products", Package, "محصولات"],
+            ["categories", Tags, "دسته‌بندی‌ها"],
+            ["orders", ClipboardList, "سفارش‌ها"],
+          ].map(([id, Icon, label]) => (
+            <button
+              key={id}
+              className={tab === id ? "selected" : ""}
+              onClick={() => setTab(id)}
+            >
+              <Icon size={19} />
+              {label}
+            </button>
+          ))}
+        </div>
+        <button
+          className="logout-btn"
+          onClick={() => {
+            localStorage.removeItem("daneh_admin_token");
+            nav("/admin/login");
+          }}
+        >
+          <LogOut size={18} /> خروج از پنل
+        </button>
+      </aside>
+
+      <main className="admin-main">
+        <div className="admin-top">
+          <div>
+            <span className="eyebrow">مدیریت فروشگاه ابوتراب</span>
+            <h1>
+              {
+                {
+                  dashboard: "داشبورد",
+                  products: "مدیریت محصولات",
+                  categories: "دسته‌بندی‌ها",
+                  orders: "سفارش‌ها",
+                }[tab]
+              }
+            </h1>
+          </div>
+          <div className="admin-top-actions">
+            {newOrderQueue.length > 0 && (
+              <button
+                className="order-notification-count"
+                onClick={() => setNewOrderQueue((queue) => queue.slice(1))}
+              >
+                <Bell size={15} />{" "}
+                {newOrderQueue.length.toLocaleString("fa-IR")} سفارش جدید
+              </button>
+            )}
+            <button
+              className="order-sound-toggle"
+              onClick={() =>
+                setSoundEnabled((value) => {
+                  localStorage.setItem(
+                    "abotorab_order_sound",
+                    value ? "off" : "on"
+                  );
+                  return !value;
+                })
+              }
+              title={soundEnabled ? "قطع صدای اعلان" : "فعال‌کردن صدای اعلان"}
+            >
+              {soundEnabled ? <Volume2 size={17} /> : <VolumeX size={17} />}
+            </button>
+            <Link to="/" className="view-store">
+              مشاهده فروشگاه ↗
+            </Link>
+          </div>
+        </div>
+        {message && (
+          <div className="admin-message">
+            {message}
+            <button onClick={() => setMessage("")}>
+              <X size={15} />
+            </button>
+          </div>
+        )}
+
+        {tab === "dashboard" && (
+          <>
+            <div className="stat-grid">
+              <div className="stat-card">
+                <span>
+                  <Package />
+                </span>
+                <small>کل محصولات</small>
+                <strong>{(stats.products || 0).toLocaleString("fa-IR")}</strong>
+              </div>
+              <div className="stat-card">
+                <span>
+                  <ClipboardList />
+                </span>
+                <small>کل سفارش‌ها</small>
+                <strong>{(stats.orders || 0).toLocaleString("fa-IR")}</strong>
+              </div>
+              <div className="stat-card">
+                <span>
+                  <Clock />
+                </span>
+                <small>سفارش‌های جدید</small>
+                <strong>{(stats.pending || 0).toLocaleString("fa-IR")}</strong>
+              </div>
+              <div className="stat-card">
+                <span>
+                  <Wallet />
+                </span>
+                <small>مجموع فروش ثبت‌شده</small>
+                <strong>{money(stats.revenue)}</strong>
+              </div>
+            </div>
+            <section className="admin-panel">
+              <div className="panel-heading">
+                <h3>آخرین سفارش‌ها</h3>
+                <button onClick={() => setTab("orders")}>مشاهده همه</button>
+              </div>
+              <OrdersTable
+                orders={orders.slice(0, 5)}
+                changeStatus={changeStatus}
+              />
+            </section>
+          </>
+        )}
+
+        {tab === "products" && (
+          <section className="admin-panel">
+            <div className="panel-heading">
+              <h3>محصولات فروشگاه ({products.length})</h3>
+              <button className="btn btn-primary" onClick={() => openProduct()}>
+                <Plus size={17} /> محصول جدید
+              </button>
+            </div>
+            <div className="admin-table-wrap">
+              <table className="admin-table">
+                <thead>
+                  <tr>
+                    <th>محصول</th>
+                    <th>دسته‌بندی</th>
+                    <th>قیمت</th>
+                    <th>موجودی</th>
+                    <th>وضعیت</th>
+                    <th>عملیات</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {products.map((p) => (
+                    <tr key={p._id}>
+                      <td>
+                        <div className="table-product">
+                          <img
+                            src={imageUrl(p.image)}
+                            alt={p.name}
+                            loading="lazy"
+                          />
+                          <b>{p.name}</b>
+                        </div>
+                      </td>
+                      <td>{p.category?.name}</td>
+                      <td>{money(p.price)}</td>
+                      <td>{p.stock.toLocaleString("fa-IR")}</td>
+                      <td>
+                        <span
+                          className={`status-pill ${
+                            p.active ? "green" : "gray"
+                          }`}
+                        >
+                          {p.active ? "فعال" : "غیرفعال"}
+                        </span>
+                      </td>
+                      <td>
+                        <div className="table-actions">
+                          <button onClick={() => openProduct(p)}>
+                            <Edit3 size={16} />
+                          </button>
+                          <button onClick={() => deleteProduct(p._id)}>
+                            <Trash2 size={16} />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        )}
+
+        {tab === "categories" && (
+          <section className="admin-panel">
+            <div className="panel-heading">
+              <h3>دسته‌بندی‌ها ({cats.length})</h3>
+              <button
+                className="btn btn-primary"
+                onClick={() => openCategory()}
+              >
+                <Plus size={17} /> دسته‌بندی جدید
+              </button>
+            </div>
+            <div className="category-admin-list">
+              {cats.map((c) => (
+                <div key={c._id} className="category-admin-row">
+                  <img
+                    src={imageUrl(c.image)}
+                    alt={c.name}
+                    onError={(e) => {
+                      e.currentTarget.style.visibility = "hidden";
+                    }}
+                  />
+                  <span className="category-admin-name">
+                    <b>{c.name}</b>
+                    <small>{c.slug}</small>
+                  </span>
+                  <div className="table-actions">
+                    <button
+                      aria-label="ویرایش دسته‌بندی"
+                      onClick={() => openCategory(c)}
+                    >
+                      <Pencil size={16} />
+                    </button>
+                    <button
+                      aria-label="حذف دسته‌بندی"
+                      onClick={() => deleteCategory(c._id)}
+                    >
+                      <Trash2 size={16} />
+                    </button>
+                  </div>
+                </div>
+              ))}
+              {!cats.length && (
+                <p className="table-empty">هنوز دسته‌بندی‌ای ثبت نشده است.</p>
+              )}
+            </div>
+          </section>
+        )}
+
+        {tab === "orders" && (
+          <section className="admin-panel">
+            <div className="panel-heading">
+              <h3>مدیریت سفارش‌ها ({orders.length})</h3>
+            </div>
+            <OrdersTable orders={orders} changeStatus={changeStatus} />
+          </section>
+        )}
+
+        {productModal && (
+          <div
+            className="modal-backdrop"
+            onClick={() => !uploading && setProductModal(false)}
+          >
+            <form
+              className="product-modal"
+              onClick={(e) => e.stopPropagation()}
+              onSubmit={saveProduct}
+            >
+              <div className="panel-heading">
+                <h3>{productEdit ? "ویرایش محصول" : "افزودن محصول"}</h3>
+                <button type="button" onClick={() => setProductModal(false)}>
+                  <X />
+                </button>
+              </div>
+              <div className="form-grid">
+                <label>
+                  نام محصول
+                  <input
+                    required
+                    value={productForm.name}
+                    onChange={(e) =>
+                      setProductForm({ ...productForm, name: e.target.value })
+                    }
+                  />
+                </label>
+                <label>
+                  شناسه انگلیسی
+                  <input
+                    required
+                    dir="ltr"
+                    value={productForm.slug}
+                    onChange={(e) =>
+                      setProductForm({ ...productForm, slug: e.target.value })
+                    }
+                  />
+                </label>
+                <label>
+                  قیمت (تومان)
+                  <input
+                    type="number"
+                    min="0"
+                    required
+                    value={productForm.price}
+                    onChange={(e) =>
+                      setProductForm({ ...productForm, price: e.target.value })
+                    }
+                  />
+                </label>
+                <label>
+                  قیمت قبل از تخفیف
+                  <input
+                    type="number"
+                    min="0"
+                    value={productForm.compareAtPrice}
+                    onChange={(e) =>
+                      setProductForm({
+                        ...productForm,
+                        compareAtPrice: e.target.value,
+                      })
+                    }
+                  />
+                </label>
+                <label>
+                  موجودی
+                  <input
+                    type="number"
+                    min="0"
+                    value={productForm.stock}
+                    onChange={(e) =>
+                      setProductForm({ ...productForm, stock: e.target.value })
+                    }
+                  />
+                </label>
+                <label>
+                  دسته‌بندی
+                  <select
+                    required
+                    value={productForm.category}
+                    onChange={(e) =>
+                      setProductForm({
+                        ...productForm,
+                        category: e.target.value,
+                      })
+                    }
+                  >
+                    <option value="">انتخاب دسته</option>
+                    {cats.map((c) => (
+                      <option key={c._id} value={c._id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <div className="span-2 image-upload-field">
+                  <label>تصویر محصول</label>
+                  <ImagePicker
+                    id="product-image-picker"
+                    preview={productPreview}
+                    uploading={uploading}
+                    onSelect={(file) => uploadImage(file, "product")}
+                    title="انتخاب تصویر محصول"
+                  />
+                  <input
+                    className="image-url-fallback"
+                    dir="ltr"
+                    placeholder="یا آدرس تصویر را وارد کنید"
+                    value={productForm.image}
+                    onChange={(e) => {
+                      setProductForm({ ...productForm, image: e.target.value });
+                      setProductPreview(imageUrl(e.target.value));
+                    }}
+                  />
+                </div>
+                <label className="span-2">
+                  توضیحات
+                  <textarea
+                    rows="3"
+                    value={productForm.description}
+                    onChange={(e) =>
+                      setProductForm({
+                        ...productForm,
+                        description: e.target.value,
+                      })
+                    }
+                  />
+                </label>
+                <label className="check-label">
+                  <input
+                    type="checkbox"
+                    checked={!!productForm.featured}
+                    onChange={(e) =>
+                      setProductForm({
+                        ...productForm,
+                        featured: e.target.checked,
+                      })
+                    }
+                  />{" "}
+                  محصول ویژه
+                </label>
+                <label className="check-label">
+                  <input
+                    type="checkbox"
+                    checked={!!productForm.active}
+                    onChange={(e) =>
+                      setProductForm({
+                        ...productForm,
+                        active: e.target.checked,
+                      })
+                    }
+                  />{" "}
+                  فعال در فروشگاه
+                </label>
+              </div>
+              <button className="btn btn-primary full-btn" disabled={uploading}>
+                {uploading ? "در حال آپلود تصویر…" : "ذخیره محصول"}
+              </button>
+            </form>
+          </div>
+        )}
+
+        {categoryModal && (
+          <div
+            className="modal-backdrop"
+            onClick={() => !uploading && setCategoryModal(false)}
+          >
+            <form
+              className="product-modal category-modal"
+              onClick={(e) => e.stopPropagation()}
+              onSubmit={saveCategory}
+            >
+              <div className="panel-heading">
+                <h3>
+                  {categoryEdit ? "ویرایش دسته‌بندی" : "افزودن دسته‌بندی"}
+                </h3>
+                <button type="button" onClick={() => setCategoryModal(false)}>
+                  <X />
+                </button>
+              </div>
+              <div className="form-grid">
+                <label>
+                  نام دسته‌بندی
+                  <input
+                    required
+                    value={categoryForm.name}
+                    onChange={(e) =>
+                      setCategoryForm({ ...categoryForm, name: e.target.value })
+                    }
+                    placeholder="مثلاً آجیل و مغزها"
+                  />
+                </label>
+                <label>
+                  شناسه انگلیسی (Slug)
+                  <input
+                    required
+                    dir="ltr"
+                    value={categoryForm.slug}
+                    onChange={(e) =>
+                      setCategoryForm({ ...categoryForm, slug: e.target.value })
+                    }
+                    placeholder="مثلاً nuts"
+                  />
+                </label>
+                <div className="span-2 image-upload-field">
+                  <label>تصویر دسته‌بندی</label>
+                  <ImagePicker
+                    id="category-image-picker"
+                    preview={categoryPreview}
+                    uploading={uploading}
+                    onSelect={(file) => uploadImage(file, "category")}
+                    title="انتخاب تصویر دسته‌بندی"
+                  />
+                  <input
+                    className="image-url-fallback"
+                    dir="ltr"
+                    placeholder="یا آدرس تصویر را وارد کنید"
+                    value={categoryForm.image}
+                    onChange={(e) => {
+                      setCategoryForm({
+                        ...categoryForm,
+                        image: e.target.value,
+                      });
+                      setCategoryPreview(imageUrl(e.target.value));
+                    }}
+                  />
+                </div>
+                <label className="span-2">
+                  توضیحات
+                  <textarea
+                    rows="3"
+                    value={categoryForm.description}
+                    onChange={(e) =>
+                      setCategoryForm({
+                        ...categoryForm,
+                        description: e.target.value,
+                      })
+                    }
+                    placeholder="توضیح کوتاه درباره این دسته‌بندی"
+                  />
+                </label>
+              </div>
+              <button className="btn btn-primary full-btn" disabled={uploading}>
+                {uploading ? "در حال آپلود تصویر…" : "ذخیره دسته‌بندی"}
+              </button>
+            </form>
+          </div>
+        )}
+
+        {newOrderQueue.length > 0 && (
+          <div
+            className="modal-backdrop order-alert-backdrop"
+            role="dialog"
+            aria-modal="true"
+            aria-label="سفارش جدید"
+          >
+            <section
+              className="product-modal order-alert-modal"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="order-alert-heading">
+                <span className="order-alert-icon">
+                  <Bell size={22} />
+                </span>
+                <button
+                  type="button"
+                  aria-label="بستن اعلان"
+                  onClick={() => setNewOrderQueue((queue) => queue.slice(1))}
+                >
+                  <X size={20} />
+                </button>
+              </div>
+              <span className="eyebrow">ABOTORAB / NEW ORDER</span>
+              <h2>یک سفارش جدید ثبت شد!</h2>
+              <p className="order-alert-number">
+                شماره سفارش: <b>{newOrderQueue[0].orderNumber}</b>
+              </p>
+              <strong className="order-alert-total">
+                {money(newOrderQueue[0].total)}
+              </strong>
+              <div className="order-alert-details">
+                <div>
+                  <span>نام مشتری</span>
+                  <b>{newOrderQueue[0].customer?.name || "—"}</b>
+                </div>
+                <div>
+                  <span>شماره تماس</span>
+                  <b dir="ltr">{newOrderQueue[0].customer?.phone || "—"}</b>
+                </div>
+                <div style={{ gridColumn: "1 / -1" }}>
+                  <span>آدرس گیرنده</span>
+                  <b style={{ lineHeight: 1.9 }}>
+                    {newOrderQueue[0].customer?.address || "آدرسی ثبت نشده"}
+                  </b>
+                </div>
+
+                <div>
+                  <span>کد پستی</span>
+                  <b>{newOrderQueue[0].customer?.postalCode || "ثبت نشده"}</b>
+                </div>
+                <div>
+                  <span>تعداد اقلام</span>
+                  <b>
+                    {(newOrderQueue[0].items || [])
+                      .reduce(
+                        (sum, item) => sum + Number(item.quantity || 0),
+                        0
+                      )
+                      .toLocaleString("fa-IR")}
+                  </b>
+                </div>
+                <div>
+                  <span>روش پرداخت</span>
+                  <b>
+                    {newOrderQueue[0].paymentMethod === "cash_on_delivery"
+                      ? "پرداخت هنگام تحویل"
+                      : newOrderQueue[0].paymentMethod || "—"}
+                  </b>
+                </div>
+              </div>
+              <div className="order-alert-items">
+                {(newOrderQueue[0].items || []).map((item, index) => (
+                  <div key={`${item.name}-${index}`}>
+                    <span>
+                      {item.name} ×{" "}
+                      {Number(item.quantity).toLocaleString("fa-IR")}
+                    </span>
+                    <b>{money(item.price * item.quantity)}</b>
+                  </div>
+                ))}
+              </div>
+              <div className="order-alert-actions">
+                <button
+                  className="btn btn-primary"
+                  onClick={() => {
+                    setTab("orders");
+                    setNewOrderQueue((queue) => queue.slice(1));
+                    load();
+                  }}
+                >
+                  مشاهده سفارش‌ها <ShoppingBag size={16} />
+                </button>
+                <button
+                  className="order-alert-dismiss"
+                  onClick={() => setNewOrderQueue((queue) => queue.slice(1))}
+                >
+                  بعداً
+                </button>
+              </div>
+              {newOrderQueue.length > 1 && (
+                <small className="order-alert-pending">
+                  {(newOrderQueue.length - 1).toLocaleString("fa-IR")} اعلان
+                  دیگر در صف است.
+                </small>
+              )}
+            </section>
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}
+
+function ImagePicker({ id, preview, uploading, onSelect, title }) {
+  return (
+    <div className="upload-dropzone">
+      <input
+        id={id}
+        type="file"
+        accept="image/jpeg,image/png,image/webp,image/gif"
+        disabled={uploading}
+        onChange={(e) => {
+          onSelect(e.target.files?.[0]);
+          e.target.value = "";
+        }}
+      />
+      <label htmlFor={id} className="upload-picker-label">
+        {preview ? (
+          <img src={preview} alt="پیش‌نمایش تصویر" />
+        ) : (
+          <span className="upload-placeholder">
+            <Plus size={24} />
+            <b>{title}</b>
+            <small>JPG، PNG یا WEBP · حداکثر ۵ مگابایت</small>
+          </span>
+        )}
+      </label>
+      {uploading && (
+        <span className="upload-progress">در حال آپلود تصویر…</span>
+      )}
+    </div>
+  );
+}
+
+function OrdersTable({ orders, changeStatus }) {
+  return (
+    <div className="admin-table-wrap">
+      <table className="admin-table">
+        <thead>
+          <tr>
+            <th>شماره سفارش</th>
+            <th>مشتری</th>
+            <th>آدرس گیرنده</th>
+            <th>مبلغ</th>
+            <th>تاریخ</th>
+            <th>وضعیت</th>
+          </tr>
+        </thead>
+        <tbody>
+          {orders.map((o) => (
+            <tr key={o._id}>
+              {/* شماره سفارش */}
+              <td>
+                <b>{o.orderNumber}</b>
+              </td>
+
+              {/* اطلاعات مشتری */}
+              <td>
+                {o.customer?.name}
+                <small className="cell-sub">{o.customer?.phone}</small>
+              </td>
+
+              {/* آدرس گیرنده */}
+              <td
+                style={{
+                  minWidth: "220px",
+                  whiteSpace: "normal",
+                  lineHeight: 1.8,
+                }}
+              >
+                {o.customer?.address || "آدرسی ثبت نشده"}
+                <small className="cell-sub">
+                  کد پستی: {o.customer?.postalCode || "ثبت نشده"}
+                </small>
+              </td>
+
+              {/* مبلغ */}
+              <td>{money(o.total)}</td>
+
+              {/* تاریخ */}
+              <td>{new Date(o.createdAt).toLocaleDateString("fa-IR")}</td>
+
+              {/* وضعیت سفارش */}
+              <td>
+                <div className={`status-control status-${o.status}`}>
+                  <select
+                    className="status-select"
+                    value={o.status}
+                    onChange={(e) => changeStatus(o._id, e.target.value)}
+                  >
+                    {Object.entries(statusNames).map(([k, v]) => (
+                      <option key={k} value={k}>
+                        {v}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {!orders.length && (
+        <p className="table-empty">هنوز سفارشی ثبت نشده است.</p>
+      )}
+    </div>
+  );
+}
