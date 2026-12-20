@@ -34,10 +34,10 @@ export function Header() {
           <Link to="/" className="brand" onClick={close}>
             
           <img
-    src="../../public/images/photo_2026-12-20_21-54-40.jpg"
-    alt="لوگوی خشکبار ابوتراب"
-    className="brand-logo"
-  />
+  src="/images/photo_2026-12-20_21-54-40.jpg"
+  alt="لوگوی خشکبار ابوتراب"
+  className="brand-logo"
+/>
             <span>
               ابوتراب
               <small>خشکبار و آجیل ممتاز</small>

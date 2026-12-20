@@ -1,11 +1,9 @@
-
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   ArrowLeft,
   ArrowUpLeft,
   Check,
-  ChevronLeft,
   Leaf,
   PackageCheck,
   ShieldCheck,
@@ -58,10 +56,13 @@ export default function Home() {
     ]).then(([p, c]) => {
       if (!alive) return;
 
-      if (p.status === "fulfilled") setProducts(p.value.data);
+      if (p.status === "fulfilled") {
+        setProducts(p.value.data);
+      }
 
-      if (c.status === "fulfilled" && c.value.data.length)
+      if (c.status === "fulfilled" && c.value.data.length) {
         setCategories(c.value.data);
+      }
 
       setLoaded(true);
     });
@@ -231,9 +232,17 @@ export default function Home() {
               key={c._id || c.slug}
             >
               <img
-                src={imageUrl(c.image) || fallbackCategories[i % 4].image}
+                src={
+                  imageUrl(c.image) ||
+                  fallbackCategories[i % fallbackCategories.length].image
+                }
                 alt={c.name}
                 loading="lazy"
+                onError={(e) => {
+                  e.currentTarget.onerror = null;
+                  e.currentTarget.src =
+                    fallbackCategories[i % fallbackCategories.length].image;
+                }}
               />
 
               <div className="category-v2-overlay" />
@@ -308,7 +317,7 @@ export default function Home() {
 
         <div className="story-v2-image">
           <img
-            src="../../public/images/Warm Mixed Nuts Still Life.png"
+            src="/images/Warm%20Mixed%20Nuts%20Still%20Life.png"
             alt="خرما و میوه خشک طبیعی"
             loading="lazy"
           />
@@ -326,7 +335,6 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Floating Eitaa Support */}
       <a
         href={`https://eitaa.com/${SUPPORT_ID}`}
         target="_blank"
@@ -337,9 +345,7 @@ export default function Home() {
       >
         <MessageCircle size={19} />
 
-        <span className="home-support-label">
-          پشتیبانی ایتا
-        </span>
+        <span className="home-support-label">پشتیبانی ایتا</span>
 
         <b dir="ltr">@{SUPPORT_ID}</b>
       </a>
