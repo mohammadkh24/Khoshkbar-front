@@ -4,6 +4,9 @@
   "build": {
     "location": "germany"
   },
+  "react": {
+    "mirror": false
+  },
   "disks": [
     {
       "name": "public",

@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -12,9 +13,12 @@ import {
   Truck,
   Star,
   MoveUpLeft,
+  MessageCircle,
 } from "lucide-react";
 import api, { imageUrl } from "../api";
 import { ProductCard } from "../components/Layout";
+
+const SUPPORT_ID = "abutorab1001";
 
 const fallbackCategories = [
   {
@@ -43,50 +47,70 @@ export default function Home() {
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState(fallbackCategories);
   const [loaded, setLoaded] = useState(false);
+  const [showSupport, setShowSupport] = useState(false);
 
   useEffect(() => {
     let alive = true;
+
     Promise.allSettled([
       api.get("/products?featured=true"),
       api.get("/categories"),
     ]).then(([p, c]) => {
       if (!alive) return;
+
       if (p.status === "fulfilled") setProducts(p.value.data);
+
       if (c.status === "fulfilled" && c.value.data.length)
         setCategories(c.value.data);
+
       setLoaded(true);
     });
+
     return () => {
       alive = false;
     };
+  }, []);
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setShowSupport((prev) => !prev);
+    }, 7000);
+
+    return () => clearInterval(timer);
   }, []);
 
   return (
     <div className="home-v2">
       <section className="hero-v2">
         <div className="hero-grain" />
+
         <div className="hero-v2-inner wrap">
           <div className="hero-v2-copy">
             <span className="hero-kicker">
               <Sparkles size={14} /> گزیده‌ای از بهترین‌های طبیعت
             </span>
+
             <h1>
               طعمِ اصیل
               <br />
               <em>طبیعت،</em> در هر دانه.
             </h1>
+
             <p>
               از دل باغ‌ها و مزارع، تا لحظه‌های خوش خانه‌ات. خشکبار تازه و
               دست‌چین، با وسواس انتخاب شده تا کیفیت را در هر مشت حس کنی.
             </p>
+
             <div className="hero-v2-actions">
               <Link to="/products" className="hero-primary">
                 کشف مجموعه <ArrowLeft size={17} />
               </Link>
+
               <a href="#categories" className="hero-secondary">
                 دیدن دسته‌بندی‌ها <ArrowUpLeft size={16} />
               </a>
             </div>
+
             <div className="hero-v2-proof">
               <span>
                 <Check size={14} /> انتخاب دقیق
@@ -101,10 +125,12 @@ export default function Home() {
               </span>
             </div>
           </div>
+
           <div className="hero-v2-art">
             <div className="hero-orbit orbit-a" />
             <div className="hero-orbit orbit-b" />
             <div className="hero-art-disc" />
+
             <div className="hero-art-image">
               <img
                 src="/images/75ed3c03-1db8-4451-a191-de1077a7de32-1000x1000-KO5ltxNw6vpakIEDwALqKJnA0XzkfvzTX3Ek7Yt4.png"
@@ -112,10 +138,12 @@ export default function Home() {
                 fetchPriority="high"
               />
             </div>
+
             <div className="hero-art-chip chip-top">
               <span>THE NATURE EDIT</span>
               <b>خشکبار ابوتراب</b>
             </div>
+
             <div className="hero-art-chip chip-bottom">
               <span className="chip-icon">
                 <Leaf size={18} />
@@ -125,8 +153,10 @@ export default function Home() {
                 <small>تازه، خوش‌طعم، اصیل</small>
               </span>
             </div>
+
             <span className="hero-art-spark spark-one">✳</span>
             <span className="hero-art-spark spark-two">✦</span>
+
             <div className="hero-side-note">
               GOODNESS
               <br />
@@ -136,6 +166,7 @@ export default function Home() {
             </div>
           </div>
         </div>
+
         <div className="hero-v2-bottom wrap">
           <div>
             <PackageCheck />
@@ -144,6 +175,7 @@ export default function Home() {
               <small>با بسته‌بندی استاندارد</small>
             </span>
           </div>
+
           <div>
             <ShieldCheck />
             <span>
@@ -151,6 +183,7 @@ export default function Home() {
               <small>با دقت در هر انتخاب</small>
             </span>
           </div>
+
           <div>
             <Truck />
             <span>
@@ -158,6 +191,7 @@ export default function Home() {
               <small>ساده از انتخاب تا تحویل</small>
             </span>
           </div>
+
           <div className="hero-number">
             <b>۰۱</b>
             <small>مجموعه منتخب ابوتراب</small>
@@ -183,10 +217,12 @@ export default function Home() {
             <h2>از کجا شروع کنیم؟</h2>
             <p>برای هر ذائقه، یک انتخاب دوست‌داشتنی داریم.</p>
           </div>
+
           <Link to="/products" className="text-link">
             تمام محصولات <ArrowLeft size={16} />
           </Link>
         </div>
+
         <div className="category-grid category-grid-v2">
           {categories.map((c, i) => (
             <Link
@@ -199,7 +235,9 @@ export default function Home() {
                 alt={c.name}
                 loading="lazy"
               />
+
               <div className="category-v2-overlay" />
+
               <div className="category-v2-meta">
                 <span>COLLECTION / 0{i + 1}</span>
                 <h3>{c.name}</h3>
@@ -207,6 +245,7 @@ export default function Home() {
                   مشاهده مجموعه <MoveUpLeft size={15} />
                 </b>
               </div>
+
               <span className="category-index">0{i + 1}</span>
             </Link>
           ))}
@@ -221,10 +260,12 @@ export default function Home() {
               <h2>محبوب‌های این روزها</h2>
               <p>چیزهایی که ارزش چشیدن دارند.</p>
             </div>
+
             <Link to="/products" className="text-link">
               مشاهده ویترین <ArrowLeft size={16} />
             </Link>
           </div>
+
           {products.length ? (
             <div className="product-grid">
               {products.slice(0, 4).map((p, i) => (
@@ -244,22 +285,27 @@ export default function Home() {
       <section className="story-v2 wrap" id="about">
         <div className="story-v2-copy">
           <span className="eyebrow">03 / داستان ابوتراب</span>
+
           <h2>
             سادگیِ خوب،
             <br />
             <em>طعمِ ماندگار.</em>
           </h2>
+
           <p>
             ما باور داریم کیفیت، از انتخاب‌های کوچک شروع می‌شود. برای
             میان‌وعده‌های روزانه، دورهمی‌های گرم و لحظه‌هایی که دوستشان داریم.
           </p>
+
           <Link to="/products" className="story-v2-button">
             با ابوتراب آشنا شو <ArrowLeft size={17} />
           </Link>
+
           <span className="story-signature">
             ABOTORAB — GOODNESS, GATHERED.
           </span>
         </div>
+
         <div className="story-v2-image">
           <img
             src="../../public/images/Warm Mixed Nuts Still Life.png"
@@ -268,6 +314,7 @@ export default function Home() {
           />
           <span>از طبیعت، با عشق</span>
         </div>
+
         <div className="story-stamp">
           <Star size={15} />
           <b>
@@ -278,6 +325,24 @@ export default function Home() {
           <small>EST. ABOTORAB</small>
         </div>
       </section>
+
+      {/* Floating Eitaa Support */}
+      <a
+        href={`https://eitaa.com/${SUPPORT_ID}`}
+        target="_blank"
+        rel="noopener noreferrer"
+        className={`home-support ${showSupport ? "is-expanded" : ""}`}
+        aria-label="پشتیبانی ایتا"
+        dir="rtl"
+      >
+        <MessageCircle size={19} />
+
+        <span className="home-support-label">
+          پشتیبانی ایتا
+        </span>
+
+        <b dir="ltr">@{SUPPORT_ID}</b>
+      </a>
     </div>
   );
 }

@@ -1,28 +1,37 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { ArrowLeft, CheckCircle2 } from "lucide-react";
 import api, { money } from "../api";
 import { useShop } from "../context/ShopContext";
+
+const PAYMENT_IBAN = "IR910600000000100417294062";
+const SUPPORT_ID = "abutorab1001";
+
 export default function Checkout() {
-  const { cart, subtotal, clear } = useShop(),
-    nav = useNavigate();
+  const { cart, subtotal, clear } = useShop();
+
   const [form, setForm] = useState({
-      name: "",
-      phone: "",
-      address: "",
-      postalCode: "",
-      note: "",
-      paymentMethod: "cash_on_delivery",
-    }),
-    [error, setError] = useState(""),
-    [busy, setBusy] = useState(false),
-    [done, setDone] = useState(null);
+    name: "",
+    phone: "",
+    address: "",
+    postalCode: "",
+    note: "",
+    paymentMethod: "cash_on_delivery",
+  });
+
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(null);
+
   const shipping = subtotal >= 1500000 ? 0 : 75000;
+
   const change = (e) => setForm({ ...form, [e.target.name]: e.target.value });
+
   const submit = async (e) => {
     e.preventDefault();
     setError("");
     setBusy(true);
+
     try {
       const { data } = await api.post("/orders", {
         customer: {
@@ -31,10 +40,14 @@ export default function Checkout() {
           address: form.address,
           postalCode: form.postalCode,
         },
-        items: cart.map((x) => ({ productId: x._id, quantity: x.quantity })),
+        items: cart.map((x) => ({
+          productId: x._id,
+          quantity: x.quantity,
+        })),
         paymentMethod: form.paymentMethod,
         note: form.note,
       });
+
       clear();
       setDone(data);
     } catch (err) {
@@ -49,29 +62,45 @@ export default function Checkout() {
   if (done)
     return (
       <div className="wrap success-state">
-        <CheckCircle2 size={58} />
+        <CheckCircle2 size={48} />
+
         <h1>سفارشت ثبت شد!</h1>
 
         <p>
-          ممنون از اعتمادت. سفارش تو با شماره <b>{done.orderNumber}</b> ثبت شده.
+          سفارش تو با شماره <b>{done.orderNumber}</b> ثبت شده.
         </p>
 
-        <h3>{money(done.total)}</h3>
-
         <div className="payment-guide">
+          <h3>تکمیل فرایند پرداخت</h3>
+
           <p>
-            برای تأیید نهایی سفارش، لطفاً تصویر فیش واریزی خود را به آیدی زیر در
-            پیام‌رسان ایتا ارسال کنید:
+            لطفاً مبلغ سفارش را به شماره شبای زیر واریز کن و تصویر فیش واریزی را
+            برای تأیید سفارش به پشتیبانی ایتا بفرست.
           </p>
 
+          <div className="payment-iban">
+            <span>شماره شبا</span>
+            <strong dir="ltr">IR91 0600 0000 0010 0417 2940 62</strong>
+          </div>
+
+          <div className="payment-order">
+            <span>مبلغ قابل پرداخت</span>
+            <strong>{money(done.total)}</strong>
+          </div>
+
           <a
-            href="https://eitaa.com/Example_ID"
+            className="payment-support"
+            href={`https://eitaa.com/${SUPPORT_ID}`}
             target="_blank"
             rel="noopener noreferrer"
-            dir="ltr"
           >
-            @Example_ID
+            <b dir="ltr"> @{SUPPORT_ID} </b>
+            <span>: ارسال فیش به پشتیبانی ایتا </span>
           </a>
+
+          <small className="payment-note">
+            لطفاً شماره سفارش را نیز همراه تصویر فیش ارسال کن.
+          </small>
         </div>
 
         <Link className="btn btn-primary" to="/">
@@ -87,6 +116,7 @@ export default function Checkout() {
         <Link to="/products">مشاهده محصولات</Link>
       </div>
     );
+
   return (
     <div className="wrap checkout-page">
       <div className="breadcrumb">
@@ -95,13 +125,16 @@ export default function Checkout() {
         <Link to="/cart">سبد خرید</Link>
         <span>/</span> ثبت سفارش
       </div>
+
       <div className="page-title">
         <span className="eyebrow">فقط یک قدم تا خرید</span>
         <h1>اطلاعات ارسال</h1>
       </div>
+
       <div className="checkout-layout">
         <form className="checkout-form" onSubmit={submit}>
           <h3>مشخصات گیرنده</h3>
+
           <div className="form-grid">
             <label>
               نام و نام خانوادگی *
@@ -113,6 +146,7 @@ export default function Checkout() {
                 placeholder="نام گیرنده"
               />
             </label>
+
             <label>
               شماره موبایل *
               <input
@@ -125,6 +159,7 @@ export default function Checkout() {
                 dir="ltr"
               />
             </label>
+
             <label className="span-2">
               آدرس کامل *
               <textarea
@@ -136,6 +171,7 @@ export default function Checkout() {
                 placeholder="استان، شهر، خیابان، پلاک و واحد"
               />
             </label>
+
             <label>
               کد پستی
               <input
@@ -146,6 +182,7 @@ export default function Checkout() {
                 dir="ltr"
               />
             </label>
+
             <label className="span-2">
               توضیحات سفارش
               <textarea
@@ -157,7 +194,9 @@ export default function Checkout() {
               />
             </label>
           </div>
+
           <h3>روش پرداخت</h3>
+
           <label className="payment-option">
             <input
               type="radio"
@@ -166,15 +205,21 @@ export default function Checkout() {
               checked={form.paymentMethod === "cash_on_delivery"}
               onChange={change}
             />{" "}
-            پرداخت هنگام تحویل <small>هماهنگی پرداخت با فروشگاه</small>
+            پرداخت هنگام تحویل
+            <small>هماهنگی پرداخت با فروشگاه</small>
           </label>
+
           {error && <div className="form-error">{error}</div>}
+
           <button className="btn btn-primary full-btn" disabled={busy}>
-            {busy ? "در حال ثبت سفارش..." : "ثبت نهایی سفارش"} <ArrowLeft />
+            {busy ? "در حال ثبت سفارش..." : "ثبت نهایی سفارش"}
+            <ArrowLeft />
           </button>
         </form>
+
         <aside className="summary-card">
           <h3>سفارش شما</h3>
+
           {cart.map((p) => (
             <div className="checkout-line" key={p._id}>
               <span>
@@ -183,14 +228,17 @@ export default function Checkout() {
               <b>{money(p.price * p.quantity)}</b>
             </div>
           ))}
+
           <div>
             <span>جمع محصولات</span>
             <b>{money(subtotal)}</b>
           </div>
+
           <div>
             <span>ارسال</span>
             <b>{shipping ? money(shipping) : "رایگان"}</b>
           </div>
+
           <div className="summary-total">
             <span>مبلغ نهایی</span>
             <b>{money(subtotal + shipping)}</b>

@@ -32,9 +32,12 @@ export function Header() {
       <header className="header">
         <div className="header-inner wrap">
           <Link to="/" className="brand" onClick={close}>
-            <span className="brand-mark">
-              <Leaf size={21} />
-            </span>
+            
+          <img
+    src="../../public/images/photo_2026-12-20_21-54-40.jpg"
+    alt="لوگوی خشکبار ابوتراب"
+    className="brand-logo"
+  />
             <span>
               ابوتراب
               <small>خشکبار و آجیل ممتاز</small>

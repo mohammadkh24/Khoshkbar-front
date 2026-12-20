@@ -625,3 +625,303 @@ img{display:block;max-width:100%}
   border-bottom: 1px solid #bd9657;
   padding-bottom: 3px;
 }
+
+.brand-logo {
+  display: block;
+  width: 145px;
+  height: 55px;
+  object-fit: contain;
+}
+
+.header .brand-logo {
+  display: block;
+  width: 58px;
+  height: 58px;
+  object-fit: cover;
+  border-radius: 50%;
+  overflow: hidden;
+  padding: 0;
+  margin: 0;
+}
+
+.payment-guide {
+  max-width: 430px;
+  margin: 25px auto;
+  padding: 22px;
+  background: #f0eee6;
+  border: 1px solid #e6e2d7;
+  border-radius: 6px;
+  text-align: center;
+}
+
+.payment-guide h3 {
+  margin: 0 0 12px;
+  color: var(--forest);
+  font-size: 16px;
+}
+
+.payment-guide p {
+  font-size: 12px;
+  line-height: 2.2;
+  color: #667268;
+}
+
+.payment-iban,
+.payment-order {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+  margin: 12px 0;
+  background: #fff;
+  border-radius: 5px;
+}
+
+.payment-iban span,
+.payment-order span {
+  font-size: 11px;
+  color: #818a80;
+}
+
+.payment-iban strong {
+  font-size: 14px;
+  color: var(--forest);
+  letter-spacing: 1px;
+  direction: ltr;
+}
+
+.payment-order strong {
+  color: var(--forest);
+  font-size: 17px;
+}
+
+.payment-support {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 18px;
+  padding: 13px;
+  background: var(--forest);
+  color: #fff;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.payment-note {
+  display: block;
+  margin-top: 14px;
+  color: #818a80;
+  font-size: 10px;
+  line-height: 2;
+}
+
+/* Order Success & Payment Guide */
+.success-state {
+  text-align: center;
+  padding: 35px 20px 55px;
+}
+
+.success-state > svg {
+  color: var(--moss);
+  margin: 0 auto 10px;
+}
+
+.success-state h1 {
+  font-size: 26px;
+  color: var(--forest);
+  margin: 8px 0;
+}
+
+.success-state > p {
+  font-size: 11px;
+  color: #818a80;
+  margin: 8px 0;
+}
+
+.success-state > h3 {
+  color: var(--forest);
+  margin: 12px 0;
+}
+
+.payment-guide {
+  width: min(460px, 100%);
+  margin: 16px auto;
+  padding: 17px;
+  background: #f0eee6;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  text-align: center;
+}
+
+.payment-guide h3 {
+  margin: 0 0 7px;
+  color: var(--forest);
+  font-size: 14px;
+}
+
+.payment-guide p {
+  font-size: 10px;
+  line-height: 2;
+  color: #737e73;
+  margin: 0 0 12px;
+}
+
+.payment-iban,
+.payment-order {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 10px;
+  margin: 8px 0;
+  background: #fffefa;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+}
+
+.payment-iban span,
+.payment-order span {
+  font-size: 9px;
+  color: #92978d;
+}
+
+.payment-iban strong {
+  font-size: 12px;
+  color: var(--ink);
+  letter-spacing: 1px;
+  direction: ltr;
+}
+
+.payment-order strong {
+  color: var(--forest);
+  font-size: 15px;
+}
+
+.payment-support {
+  display: inline;
+  margin: 0;
+  padding: 0;
+  background: none;
+  border: none;
+  color: var(--forest) !important;
+  font-size: 11px;
+  font-weight: 700;
+  text-decoration: none;
+  direction: ltr;
+}
+
+.payment-support:hover {
+  color: var(--gold) !important;
+  background: none;
+}
+
+.payment-note {
+  display: block;
+  margin-top: 9px;
+  color: #92978d;
+  font-size: 9px;
+}
+
+@media(max-width:680px) {
+  .success-state {
+    padding: 22px 10px 35px;
+  }
+
+  .success-state h1 {
+    font-size: 22px;
+  }
+
+  .payment-guide {
+    padding: 13px;
+    margin: 12px auto;
+  }
+
+  .payment-iban strong {
+    font-size: 10px;
+    letter-spacing: 0;
+  }
+}
+
+/* Floating Eitaa Support */
+
+.home-support {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  left: auto;
+  z-index: 999;
+
+  height: 46px;
+  width: 46px;
+  padding: 0 13px;
+
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 9px;
+
+  overflow: hidden;
+  white-space: nowrap;
+
+  background: var(--forest);
+  color: var(--white);
+  border: 1px solid rgba(189, 150, 87, .4);
+  border-radius: 30px;
+
+  text-decoration: none;
+  box-shadow: 0 5px 20px rgba(24, 59, 45, .16);
+
+  transition:
+    width .45s ease,
+    background .25s ease,
+    box-shadow .25s ease;
+}
+
+.home-support svg {
+  flex-shrink: 0;
+  color: var(--gold-light);
+}
+
+.home-support-label,
+.home-support b {
+  opacity: 0;
+  max-width: 0;
+  overflow: hidden;
+  transition: all .35s ease;
+}
+
+.home-support.is-expanded {
+  width: 220px;
+}
+
+.home-support.is-expanded .home-support-label,
+.home-support.is-expanded b {
+  opacity: 1;
+  max-width: 120px;
+}
+
+.home-support-label {
+  font-size: 11px;
+  color: var(--white);
+}
+
+.home-support b {
+  font-size: 11px;
+  color: var(--gold-light);
+  direction: ltr;
+}
+
+.home-support:hover {
+  background: var(--forest-2);
+  box-shadow: 0 7px 24px rgba(24, 59, 45, .24);
+}
+
+@media (max-width: 600px) {
+  .home-support {
+    bottom: 16px;
+    right: 14px;
+    left: auto;
+  }
+}
