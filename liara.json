@@ -6,11 +6,5 @@
   },
   "react": {
     "mirror": false
-  },
-  "disks": [
-    {
-      "name": "public",
-      "mountTo": "/app/public"
-    }
-  ]
+  }
 }
