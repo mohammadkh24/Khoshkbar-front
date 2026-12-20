@@ -598,3 +598,30 @@ img{display:block;max-width:100%}
     border-color: #ffc1c1;
     color: #c03939;
   }
+
+
+.payment-guide {
+  max-width: 430px;
+  margin: 25px auto;
+  padding: 18px 22px;
+  background: #f0eee6;
+  border: 1px solid #e6e2d7;
+  border-radius: 3px;
+}
+
+.payment-guide p {
+  font-size: 11px;
+  line-height: 2.2;
+  color: #667268;
+  margin: 0 0 12px;
+}
+
+.payment-guide a {
+  display: inline-block;
+  direction: ltr;
+  color: #183b2d;
+  font-size: 13px;
+  font-weight: 700;
+  border-bottom: 1px solid #bd9657;
+  padding-bottom: 3px;
+}

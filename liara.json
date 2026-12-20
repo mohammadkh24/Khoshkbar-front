@@ -1,0 +1,13 @@
+{
+  "app": "abutorabnutss",
+  "port": 80,
+  "build": {
+    "location": "germany"
+  },
+  "disks": [
+    {
+      "name": "public",
+      "mountTo": "/app/public"
+    }
+  ]
+}
