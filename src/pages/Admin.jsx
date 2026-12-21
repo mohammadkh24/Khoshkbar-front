@@ -15,11 +15,19 @@ import {
   X,
   Pencil,
   Bell,
+  BellRing,
   Volume2,
   VolumeX,
   ShoppingBag,
 } from "lucide-react";
 import api, { money, imageUrl } from "../api";
+
+function urlBase64ToUint8Array(base64String) {
+  const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+  const rawData = window.atob(base64);
+  return Uint8Array.from([...rawData].map((char) => char.charCodeAt(0)));
+}
 
 function playOrderAlert() {
   try {
@@ -151,6 +159,8 @@ export function Admin() {
   const [uploading, setUploading] = useState(false);
   const [message, setMessage] = useState("");
   const [newOrderQueue, setNewOrderQueue] = useState([]);
+  const [pushEnabled, setPushEnabled] = useState(false);
+  const [pushBusy, setPushBusy] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(
     () => localStorage.getItem("abotorab_order_sound") !== "off"
   );
@@ -178,6 +188,49 @@ export function Admin() {
   useEffect(() => {
     load();
   }, []);
+
+  useEffect(() => {
+    if (!("serviceWorker" in navigator) || !("PushManager" in window)) return;
+    navigator.serviceWorker
+      .register("/sw.js")
+      .then((registration) => registration.pushManager.getSubscription())
+      .then((subscription) => setPushEnabled(Boolean(subscription)))
+      .catch((error) => console.warn("Service worker registration:", error));
+  }, []);
+
+  const enablePushNotifications = async () => {
+    if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
+      setMessage("این مرورگر از اعلان‌های وب پشتیبانی نمی‌کند.");
+      return;
+    }
+
+    setPushBusy(true);
+    try {
+      const permission = await Notification.requestPermission();
+      if (permission !== "granted") {
+        setMessage("اجازه نمایش اعلان را در تنظیمات مرورگر فعال کن.");
+        return;
+      }
+
+      const registration = await navigator.serviceWorker.register("/sw.js");
+      const { data } = await api.get("/admin/push/vapid-public");
+      let subscription = await registration.pushManager.getSubscription();
+      if (!subscription) {
+        subscription = await registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(data.publicKey),
+        });
+      }
+
+      await api.post("/admin/push/subscribe", subscription.toJSON());
+      setPushEnabled(true);
+      setMessage("اعلان سفارش جدید روی این دستگاه فعال شد.");
+    } catch (error) {
+      setMessage(error.response?.data?.message || "فعال‌سازی اعلان انجام نشد.");
+    } finally {
+      setPushBusy(false);
+    }
+  };
 
   useEffect(() => {
     const token = localStorage.getItem("daneh_admin_token");
@@ -434,6 +487,15 @@ export function Admin() {
             </h1>
           </div>
           <div className="admin-top-actions">
+            <button
+              className="order-sound-toggle"
+              onClick={enablePushNotifications}
+              disabled={pushBusy || pushEnabled}
+              title={pushEnabled ? "اعلان گوشی فعال است" : "فعال‌سازی اعلان سفارش روی گوشی"}
+              aria-label="فعال‌سازی اعلان سفارش روی گوشی"
+            >
+              <BellRing size={17} />
+            </button>
             {newOrderQueue.length > 0 && (
               <button
                 className="order-notification-count"

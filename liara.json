@@ -3,8 +3,5 @@
   "port": 80,
   "build": {
     "location": "iran"
-  },
-  "react": {
-    "mirror": false
   }
 }
