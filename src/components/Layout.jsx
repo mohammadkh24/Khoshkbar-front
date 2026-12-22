@@ -34,7 +34,7 @@ export function Header() {
           <Link to="/" className="brand" onClick={close}>
             
           <img
-  src="/images/photo_2026-12-20_21-54-40.jpg"
+  src="/images/golden-persian-emblem-on-cream.png"
   alt="لوگوی خشکبار ابوتراب"
   className="brand-logo"
 />
@@ -178,6 +178,10 @@ export function ProductCard({ product, index = 0 }) {
   const [added, setAdded] = useState(false);
 
   const handleAdd = () => {
+    if (product.saleType === "weight") {
+      window.location.href = `/product/${product.slug}`;
+      return;
+    }
     add(product);
     setAdded(true);
     window.setTimeout(() => setAdded(false), 1300);
@@ -224,13 +228,13 @@ export function ProductCard({ product, index = 0 }) {
 
         <div className="product-bottom">
           <strong>
-            {Number(product.price).toLocaleString("fa-IR")}
+            {Number(product.saleType === "weight" && product.weightOptions?.length ? Math.min(...product.weightOptions.map((option) => Number(option.price))) : product.price).toLocaleString("fa-IR")}
             <small> تومان</small>
           </strong>
 
           <button
             onClick={handleAdd}
-            disabled={!product.stock}
+            disabled={product.saleType === "weight" ? !product.weightOptions?.some((option) => option.stock > 0) : !product.stock}
             className={`add-btn ${added ? "added" : ""}`}
             aria-label="افزودن به سبد"
           >

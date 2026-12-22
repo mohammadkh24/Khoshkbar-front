@@ -29,7 +29,7 @@ export default function Cart() {
         <div className="cart-layout">
           <div className="cart-items">
             {cart.map((p) => (
-              <div className="cart-item" key={p._id}>
+              <div className="cart-item" key={p.cartKey}>
                 <img
                   src={
                     imageUrl(p.image) ||
@@ -45,14 +45,14 @@ export default function Cart() {
                   <Link to={`/product/${p.slug}`}>
                     <h3>{p.name}</h3>
                   </Link>
-                  <span>{money(p.price)}</span>
+                  <span>{money(p.price)}{p.variantLabel ? ` / ${p.variantLabel}` : " / هر عدد"}</span>
                   <div className="quantity">
-                    <button onClick={() => update(p._id, p.quantity - 1)}>
+                    <button onClick={() => update(p.cartKey, p.quantity - 1)}>
                       <Minus size={14} />
                     </button>
                     <b>{p.quantity.toLocaleString("fa-IR")}</b>
                     <button
-                      onClick={() => update(p._id, p.quantity + 1)}
+                      onClick={() => update(p.cartKey, p.quantity + 1)}
                       disabled={p.quantity >= p.stock}
                     >
                       <Plus size={14} />
@@ -62,7 +62,7 @@ export default function Cart() {
                 <strong>{money(p.price * p.quantity)}</strong>
                 <button
                   className="remove-btn"
-                  onClick={() => remove(p._id)}
+                  onClick={() => remove(p.cartKey)}
                   aria-label="حذف"
                 >
                   <Trash2 />

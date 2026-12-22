@@ -925,3 +925,124 @@ img{display:block;max-width:100%}
     left: auto;
   }
 }
+
+
+/* Abotorab - Horizontal Weight Selector */
+
+.weight-options {
+  margin: 22px 0;
+}
+
+.weight-options-title {
+  display: block;
+  margin-bottom: 16px;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.weight-options-grid {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  direction: rtl;
+  gap: 10px;
+}
+
+.weight-option-card {
+  position: relative;
+  min-width: 0;
+  min-height: 52px;
+  padding: 0 20px;
+
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+
+  background: var(--white);
+  border: 1.5px solid #d8d8d8;
+  border-radius: 11px;
+
+  color: #555;
+  cursor: pointer;
+
+  transition: all .2s ease;
+}
+
+.weight-option-card:hover:not(:disabled) {
+  border-color: #299eaa;
+  color: #299eaa;
+  background: #faffff;
+}
+
+.weight-option-card.active {
+  background: var(--white);
+  border: 2px solid #299eaa;
+  color: #299eaa;
+  box-shadow: none;
+}
+
+.weight-option-label {
+  font-size: 15px;
+  font-weight: 500;
+  color: inherit;
+  white-space: nowrap;
+}
+
+.weight-option-price {
+  display: none;
+}
+
+.weight-option-check {
+  display: none;
+}
+
+.weight-option-card.unavailable {
+  opacity: .4;
+  cursor: not-allowed;
+  background: var(--paper-2);
+}
+
+@media (max-width: 480px) {
+  .weight-options-grid {
+    gap: 8px;
+  }
+
+  .weight-option-card {
+    min-height: 45px;
+    padding: 0 13px;
+    border-radius: 9px;
+  }
+
+  .weight-option-label {
+    font-size: 13px;
+  }
+}
+
+/* Abotorab - Scroll Performance */
+
+html {
+  scroll-behavior: auto;
+}
+
+body {
+  overscroll-behavior-y: auto;
+}
+
+/* Reduce expensive sticky header blur */
+.header {
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+/* Optimize continuous decorative animations */
+@media (prefers-reduced-motion: reduce) {
+  .orbit-a,
+  .orbit-b,
+  .ticker-track,
+  .hero-art-spark {
+    animation: none !important;
+  }
+}
+

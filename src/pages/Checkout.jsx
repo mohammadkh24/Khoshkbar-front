@@ -42,6 +42,7 @@ export default function Checkout() {
         },
         items: cart.map((x) => ({
           productId: x._id,
+          variantId: x.variantId || undefined,
           quantity: x.quantity,
         })),
         paymentMethod: form.paymentMethod,
@@ -221,9 +222,9 @@ export default function Checkout() {
           <h3>سفارش شما</h3>
 
           {cart.map((p) => (
-            <div className="checkout-line" key={p._id}>
+            <div className="checkout-line" key={p.cartKey || p._id}>
               <span>
-                {p.name} × {p.quantity.toLocaleString("fa-IR")}
+                {p.name}{p.variantLabel ? ` (${p.variantLabel})` : ""} × {p.quantity.toLocaleString("fa-IR")}
               </span>
               <b>{money(p.price * p.quantity)}</b>
             </div>

@@ -140,7 +140,9 @@ export function Admin() {
     name: "",
     slug: "",
     description: "",
+    saleType: "piece",
     price: "",
+    weightOptions: [],
     compareAtPrice: "",
     image: "",
     category: "",
@@ -199,7 +201,11 @@ export function Admin() {
   }, []);
 
   const enablePushNotifications = async () => {
-    if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
+    if (
+      !("serviceWorker" in navigator) ||
+      !("PushManager" in window) ||
+      !("Notification" in window)
+    ) {
       setMessage("این مرورگر از اعلان‌های وب پشتیبانی نمی‌کند.");
       return;
     }
@@ -288,14 +294,22 @@ export function Admin() {
         ? {
             ...product,
             category: product.category?._id || product.category,
+            saleType: product.saleType || "piece",
             price: product.price,
+            weightOptions: (product.weightOptions || []).map((option) => ({
+              ...option,
+              price: String(option.price),
+              stock: String(option.stock),
+            })),
             compareAtPrice: product.compareAtPrice || 0,
           }
         : {
             name: "",
             slug: "",
             description: "",
+            saleType: "piece",
             price: "",
+            weightOptions: [],
             compareAtPrice: "",
             image: "",
             category: cats[0]?._id || "",
@@ -364,10 +378,39 @@ export function Admin() {
 
   const saveProduct = async (e) => {
     e.preventDefault();
+    if (
+      productForm.saleType === "weight" &&
+      (!productForm.weightOptions?.length ||
+        productForm.weightOptions.some(
+          (option) =>
+            !option.label.trim() || option.price === "" || option.stock === ""
+        ))
+    ) {
+      setMessage(
+        "برای محصول وزنی، حداقل یک گزینه وزن با قیمت و موجودی کامل وارد کن."
+      );
+      return;
+    }
     try {
       const payload = {
         ...productForm,
-        price: Number(productForm.price),
+        price:
+          productForm.saleType === "weight"
+            ? Math.min(
+                ...productForm.weightOptions.map((option) =>
+                  Number(option.price)
+                )
+              )
+            : Number(productForm.price),
+        saleType: productForm.saleType,
+        weightOptions:
+          productForm.saleType === "weight"
+            ? productForm.weightOptions.map((option) => ({
+                ...option,
+                price: Number(option.price),
+                stock: Number(option.stock),
+              }))
+            : [],
         compareAtPrice: Number(productForm.compareAtPrice) || 0,
         stock: Number(productForm.stock),
       };
@@ -491,7 +534,11 @@ export function Admin() {
               className="order-sound-toggle"
               onClick={enablePushNotifications}
               disabled={pushBusy || pushEnabled}
-              title={pushEnabled ? "اعلان گوشی فعال است" : "فعال‌سازی اعلان سفارش روی گوشی"}
+              title={
+                pushEnabled
+                  ? "اعلان گوشی فعال است"
+                  : "فعال‌سازی اعلان سفارش روی گوشی"
+              }
               aria-label="فعال‌سازی اعلان سفارش روی گوشی"
             >
               <BellRing size={17} />
@@ -613,8 +660,28 @@ export function Admin() {
                         </div>
                       </td>
                       <td>{p.category?.name}</td>
-                      <td>{money(p.price)}</td>
-                      <td>{p.stock.toLocaleString("fa-IR")}</td>
+                      <td>
+                        {p.saleType === "weight"
+                          ? (p.weightOptions || []).length
+                            ? `از ${money(
+                                Math.min(
+                                  ...p.weightOptions.map((o) => Number(o.price))
+                                )
+                              )}`
+                            : "بدون گزینه وزن"
+                          : money(p.price)}
+                      </td>
+                      <td>
+                        {p.saleType === "weight"
+                          ? (p.weightOptions || [])
+                              .reduce(
+                                (sum, option) =>
+                                  sum + Number(option.stock || 0),
+                                0
+                              )
+                              .toLocaleString("fa-IR")
+                          : Number(p.stock || 0).toLocaleString("fa-IR")}
+                      </td>
                       <td>
                         <span
                           className={`status-pill ${
@@ -738,17 +805,138 @@ export function Admin() {
                   />
                 </label>
                 <label>
-                  قیمت (تومان)
-                  <input
-                    type="number"
-                    min="0"
-                    required
-                    value={productForm.price}
+                  نوع فروش
+                  <select
+                    value={productForm.saleType || "piece"}
                     onChange={(e) =>
-                      setProductForm({ ...productForm, price: e.target.value })
+                      setProductForm({
+                        ...productForm,
+                        saleType: e.target.value,
+                      })
                     }
-                  />
+                  >
+                    <option value="piece">دانه‌ای</option>
+                    <option value="weight">وزنی (گرمی/کیلویی)</option>
+                  </select>
                 </label>
+                {productForm.saleType === "weight" ? (
+                  <div className="span-2">
+                    <div className="panel-heading">
+                      <b>وزن‌ها و قیمت‌ها</b>
+                      <button
+                        type="button"
+                        className="btn btn-secondary"
+                        onClick={() =>
+                          setProductForm({
+                            ...productForm,
+                            weightOptions: [
+                              ...(productForm.weightOptions || []),
+                              { label: "", price: "", stock: "0" },
+                            ],
+                          })
+                        }
+                      >
+                        <Plus size={15} /> افزودن وزن
+                      </button>
+                    </div>
+                    {(productForm.weightOptions || []).map((option, index) => (
+                      <div className="form-grid" key={index}>
+                        <label>
+                          عنوان وزن
+                          <input
+                            required
+                            placeholder="مثلاً ۲۴۰ گرم"
+                            value={option.label}
+                            onChange={(e) =>
+                              setProductForm({
+                                ...productForm,
+                                weightOptions: productForm.weightOptions.map(
+                                  (v, i) =>
+                                    i === index
+                                      ? { ...v, label: e.target.value }
+                                      : v
+                                ),
+                              })
+                            }
+                          />
+                        </label>
+                        <label>
+                          قیمت (تومان)
+                          <input
+                            required
+                            type="number"
+                            min="0"
+                            value={option.price}
+                            onChange={(e) =>
+                              setProductForm({
+                                ...productForm,
+                                weightOptions: productForm.weightOptions.map(
+                                  (v, i) =>
+                                    i === index
+                                      ? { ...v, price: e.target.value }
+                                      : v
+                                ),
+                              })
+                            }
+                          />
+                        </label>
+                        <label>
+                          موجودی این وزن
+                          <input
+                            required
+                            type="number"
+                            min="0"
+                            value={option.stock}
+                            onChange={(e) =>
+                              setProductForm({
+                                ...productForm,
+                                weightOptions: productForm.weightOptions.map(
+                                  (v, i) =>
+                                    i === index
+                                      ? { ...v, stock: e.target.value }
+                                      : v
+                                ),
+                              })
+                            }
+                          />
+                        </label>
+                        <button
+                          type="button"
+                          className="remove-btn"
+                          onClick={() =>
+                            setProductForm({
+                              ...productForm,
+                              weightOptions: productForm.weightOptions.filter(
+                                (_, i) => i !== index
+                              ),
+                            })
+                          }
+                        >
+                          حذف وزن
+                        </button>
+                      </div>
+                    ))}
+                    {!productForm.weightOptions?.length && (
+                      <small>برای این محصول حداقل یک وزن اضافه کن.</small>
+                    )}
+                  </div>
+                ) : (
+                  <label>
+                    قیمت هر عدد (تومان)
+                    <input
+                      type="number"
+                      min="0"
+                      required
+                      value={productForm.price}
+                      onChange={(e) =>
+                        setProductForm({
+                          ...productForm,
+                          price: e.target.value,
+                        })
+                      }
+                    />
+                  </label>
+                )}
                 <label>
                   قیمت قبل از تخفیف
                   <input
@@ -763,17 +951,22 @@ export function Admin() {
                     }
                   />
                 </label>
-                <label>
-                  موجودی
-                  <input
-                    type="number"
-                    min="0"
-                    value={productForm.stock}
-                    onChange={(e) =>
-                      setProductForm({ ...productForm, stock: e.target.value })
-                    }
-                  />
-                </label>
+                {productForm.saleType !== "weight" && (
+                  <label>
+                    موجودی
+                    <input
+                      type="number"
+                      min="0"
+                      value={productForm.stock}
+                      onChange={(e) =>
+                        setProductForm({
+                          ...productForm,
+                          stock: e.target.value,
+                        })
+                      }
+                    />
+                  </label>
+                )}
                 <label>
                   دسته‌بندی
                   <select
@@ -1094,6 +1287,15 @@ function ImagePicker({ id, preview, uploading, onSelect, title }) {
 }
 
 function OrdersTable({ orders, changeStatus }) {
+  const [expandedOrders, setExpandedOrders] = useState({});
+
+  const toggleOrder = (id) => {
+    setExpandedOrders((prev) => ({
+      ...prev,
+      [id]: !prev[id],
+    }));
+  };
+
   return (
     <div className="admin-table-wrap">
       <table className="admin-table">
@@ -1107,60 +1309,208 @@ function OrdersTable({ orders, changeStatus }) {
             <th>وضعیت</th>
           </tr>
         </thead>
+
         <tbody>
-          {orders.map((o) => (
-            <tr key={o._id}>
-              {/* شماره سفارش */}
-              <td>
-                <b>{o.orderNumber}</b>
-              </td>
+          {orders.map((o) => {
+            const isExpanded = !!expandedOrders[o._id];
+            const items = Array.isArray(o.items) ? o.items : [];
 
-              {/* اطلاعات مشتری */}
-              <td>
-                {o.customer?.name}
-                <small className="cell-sub">{o.customer?.phone}</small>
-              </td>
+            return (
+              <>
+                <tr key={o._id}>
+                  <td>
+                    <b>{o.orderNumber}</b>
+                    <button
+                      type="button"
+                      onClick={() => toggleOrder(o._id)}
+                      aria-expanded={isExpanded}
+                      style={{
+                        display: "block",
+                        marginTop: 9,
+                        padding: 0,
+                        border: 0,
+                        background: "transparent",
+                        color: "var(--green)",
+                        fontSize: 12,
+                        fontWeight: 600,
+                        cursor: "pointer",
+                        whiteSpace: "nowrap",
+                      }}
+                    >
+                      {isExpanded ? "بستن جزئیات ↑" : "مشاهده اقلام ↓"}
+                    </button>
+                  </td>
 
-              {/* آدرس گیرنده */}
-              <td
-                style={{
-                  minWidth: "220px",
-                  whiteSpace: "normal",
-                  lineHeight: 1.8,
-                }}
-              >
-                {o.customer?.address || "آدرسی ثبت نشده"}
-                <small className="cell-sub">
-                  کد پستی: {o.customer?.postalCode || "ثبت نشده"}
-                </small>
-              </td>
+                  <td>
+                    {o.customer?.name || "—"}
+                    <small className="cell-sub">
+                      {o.customer?.phone || "—"}
+                    </small>
+                  </td>
 
-              {/* مبلغ */}
-              <td>{money(o.total)}</td>
-
-              {/* تاریخ */}
-              <td>{new Date(o.createdAt).toLocaleDateString("fa-IR")}</td>
-
-              {/* وضعیت سفارش */}
-              <td>
-                <div className={`status-control status-${o.status}`}>
-                  <select
-                    className="status-select"
-                    value={o.status}
-                    onChange={(e) => changeStatus(o._id, e.target.value)}
+                  <td
+                    style={{
+                      minWidth: 220,
+                      whiteSpace: "normal",
+                      lineHeight: 1.8,
+                    }}
                   >
-                    {Object.entries(statusNames).map(([k, v]) => (
-                      <option key={k} value={k}>
-                        {v}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </td>
-            </tr>
-          ))}
+                    {o.customer?.address || "آدرسی ثبت نشده"}
+                    <small className="cell-sub">
+                      کد پستی: {o.customer?.postalCode || "ثبت نشده"}
+                    </small>
+                  </td>
+
+                  <td>{money(o.total)}</td>
+
+                  <td>{new Date(o.createdAt).toLocaleDateString("fa-IR")}</td>
+
+                  <td>
+                    <div className={`status-control status-${o.status}`}>
+                      <select
+                        className="status-select"
+                        value={o.status}
+                        onChange={(e) => changeStatus(o._id, e.target.value)}
+                      >
+                        {Object.entries(statusNames).map(([k, v]) => (
+                          <option key={k} value={k}>
+                            {v}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </td>
+                </tr>
+
+                {isExpanded && (
+                  <tr key={`${o._id}-details`}>
+                    <td
+                      colSpan={6}
+                      style={{ padding: 18, whiteSpace: "normal" }}
+                    >
+                      <div style={{ display: "grid", gap: 16 }}>
+                        <div>
+                          <b style={{ fontSize: 14 }}>
+                            جزئیات سفارش {o.orderNumber}
+                          </b>
+                          <small className="cell-sub" style={{ marginTop: 5 }}>
+                            {items.length.toLocaleString("fa-IR")} نوع محصول
+                          </small>
+                        </div>
+
+                        {items.length > 0 ? (
+                          <div style={{ display: "grid", gap: 10 }}>
+                            {items.map((item, index) => (
+                              <div
+                                key={`${o._id}-item-${index}`}
+                                style={{
+                                  display: "flex",
+                                  alignItems: "center",
+                                  gap: 14,
+                                  flexWrap: "wrap",
+                                  padding: 12,
+                                  border: "1px solid var(--border, #e5e5e5)",
+                                  borderRadius: 12,
+                                  background: "var(--paper, #fff)",
+                                }}
+                              >
+                                {item.image && (
+                                  <img
+                                    src={imageUrl(item.image)}
+                                    alt={item.name || "محصول"}
+                                    style={{
+                                      width: 58,
+                                      height: 58,
+                                      objectFit: "cover",
+                                      borderRadius: 9,
+                                      flexShrink: 0,
+                                    }}
+                                  />
+                                )}
+
+                                <div style={{ flex: 1, minWidth: 130 }}>
+                                  <b>{item.name || "محصول بدون نام"}</b>
+                                  {item.variantLabel && (
+                                    <small className="cell-sub">
+                                      وزن انتخابی: {item.variantLabel}
+                                    </small>
+                                  )}
+                                </div>
+
+                                <div>
+                                  <small className="cell-sub">تعداد</small>
+                                  <b>
+                                    {Number(item.quantity || 0).toLocaleString(
+                                      "fa-IR"
+                                    )}
+                                  </b>
+                                </div>
+
+                                <div>
+                                  <small className="cell-sub">قیمت واحد</small>
+                                  <b>{money(item.price)}</b>
+                                </div>
+
+                                <div>
+                                  <small className="cell-sub">جمع محصول</small>
+                                  <b>
+                                    {money(
+                                      Number(item.price || 0) *
+                                        Number(item.quantity || 0)
+                                    )}
+                                  </b>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="table-empty">
+                            اطلاعات محصولات این سفارش در دیتابیس موجود نیست.
+                          </p>
+                        )}
+
+                        <div
+                          style={{
+                            display: "flex",
+                            justifyContent: "flex-end",
+                            flexWrap: "wrap",
+                            gap: 20,
+                            paddingTop: 12,
+                            borderTop: "1px solid var(--border, #e5e5e5)",
+                          }}
+                        >
+                          <div>
+                            <small className="cell-sub">جمع محصولات</small>
+                            <b>{money(o.subtotal)}</b>
+                          </div>
+
+                          <div>
+                            <small className="cell-sub">هزینه ارسال</small>
+                            <b>{money(o.shipping)}</b>
+                          </div>
+
+                          <div>
+                            <small className="cell-sub">مبلغ نهایی</small>
+                            <b>{money(o.total)}</b>
+                          </div>
+                        </div>
+
+                        {o.note && (
+                          <div>
+                            <b>توضیحات مشتری: </b>
+                            <span>{o.note}</span>
+                          </div>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                )}
+              </>
+            );
+          })}
         </tbody>
       </table>
+
       {!orders.length && (
         <p className="table-empty">هنوز سفارشی ثبت نشده است.</p>
       )}
