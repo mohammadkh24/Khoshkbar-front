@@ -1,49 +1,122 @@
+
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { Minus, Plus, ShoppingBag, ShieldCheck, Check } from "lucide-react";
+import {
+  Minus,
+  Plus,
+  ShoppingBag,
+  ShieldCheck,
+  Check,
+} from "lucide-react";
 import api, { money, imageUrl } from "../api";
 import { useShop } from "../context/ShopContext";
 
 export default function Product() {
   const { slug } = useParams();
+
   const [p, setP] = useState(null);
   const [qty, setQty] = useState(1);
   const [selectedOption, setSelectedOption] = useState("");
+
   const { add } = useShop();
 
   useEffect(() => {
+    let cancelled = false;
+
+    setP(null);
+    setSelectedOption("");
+    setQty(1);
+
     api
       .get(`/products/${slug}`)
       .then((r) => {
-        setP(r.data);
-        if (r.data.saleType === "weight" && r.data.weightOptions?.length) {
-          setSelectedOption(
-            (
-              r.data.weightOptions.find((item) => item.stock > 0) ||
-              r.data.weightOptions[0]
-            )._id
-          );
+        if (cancelled) return;
+
+        const product = r.data;
+        setP(product);
+
+        if (
+          product.saleType === "weight" &&
+          product.weightOptions?.length
+        ) {
+          const firstAvailable =
+            product.weightOptions.find(
+              (item) => Number(item.stock) > 0
+            ) || product.weightOptions[0];
+
+          setSelectedOption(String(firstAvailable._id));
         }
       })
-      .catch(() => setP(false));
+      .catch(() => {
+        if (!cancelled) setP(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, [slug]);
 
-  if (p === null)
+  if (p === null) {
     return <div className="wrap loading-page">در حال بارگذاری...</div>;
-  if (!p)
+  }
+
+  if (!p) {
     return (
       <div className="wrap empty-state">
         <h2>محصول پیدا نشد</h2>
         <Link to="/products">بازگشت به فروشگاه</Link>
       </div>
     );
+  }
 
   const weighted = p.saleType === "weight";
+
   const option = weighted
-    ? p.weightOptions?.find((item) => item._id === selectedOption)
+    ? p.weightOptions?.find(
+        (item) => String(item._id) === String(selectedOption)
+      )
     : null;
-  const availableStock = weighted ? option?.stock || 0 : p.stock;
-  const currentPrice = weighted ? option?.price : p.price;
+
+  const availableStock = weighted
+    ? Number(option?.stock) || 0
+    : Number(p.stock) || 0;
+
+  const basePrice = weighted
+    ? Number(option?.price) || 0
+    : Number(p.price) || 0;
+
+  const packagingCost = weighted
+    ? Number(option?.packagingCost) || 0
+    : Number(p.packagingCost) || 0;
+
+  const currentPrice = basePrice + packagingCost;
+
+  // تخفیف فقط برای محصولات دانه‌ای
+  const compareAtPrice = Number(p.compareAtPrice) || 0;
+  const oldFinalPrice = compareAtPrice + packagingCost;
+
+  const hasDiscount =
+    !weighted &&
+    compareAtPrice > Number(p.price) &&
+    Number(p.price) > 0;
+
+  const discountPercent = hasDiscount
+    ? Math.round(
+        ((compareAtPrice - Number(p.price)) / compareAtPrice) * 100
+      )
+    : 0;
+
+  const formatLabel = (value) =>
+    String(value).replace(
+      /[0-9]/g,
+      (digit) => "۰۱۲۳۴۵۶۷۸۹"[Number(digit)]
+    );
+
+  const canAdd =
+    availableStock > 0 &&
+    (!weighted || Boolean(option)) &&
+    qty > 0 &&
+    qty <= availableStock;
 
   return (
     <div className="wrap product-detail">
@@ -54,6 +127,7 @@ export default function Product() {
         <span>/</span>
         {p.name}
       </div>
+
       <div className="detail-grid">
         <div className="detail-image">
           <img
@@ -69,18 +143,32 @@ export default function Product() {
             }}
           />
         </div>
+
         <div className="detail-content">
-          <span className="eyebrow">{p.category?.name || "محصول ابوتراب"}</span>
+          <span className="eyebrow">
+            {p.category?.name || "محصول ابوتراب"}
+          </span>
+
           <h1>{p.name}</h1>
+
           <p className="detail-desc">{p.description}</p>
 
           {weighted && (
             <div className="weight-options">
-              <label className="weight-options-title">انتخاب وزن</label>
+              <label className="weight-options-title">
+                انتخاب وزن
+              </label>
+
               <div className="weight-options-grid">
                 {p.weightOptions?.map((item) => {
-                  const active = selectedOption === item._id;
-                  const unavailable = !item.stock;
+                  const active =
+                    String(selectedOption) === String(item._id);
+
+                  const unavailable = Number(item.stock) <= 0;
+
+                  const finalPrice =
+                    (Number(item.price) || 0) +
+                    (Number(item.packagingCost) || 0);
 
                   return (
                     <button
@@ -91,7 +179,7 @@ export default function Product() {
                       } ${unavailable ? "unavailable" : ""}`}
                       disabled={unavailable}
                       onClick={() => {
-                        setSelectedOption(item._id);
+                        setSelectedOption(String(item._id));
                         setQty(1);
                       }}
                     >
@@ -100,15 +188,18 @@ export default function Product() {
                           <Check size={13} />
                         </span>
                       )}
+
                       <span className="weight-option-label">
-                        {String(item.label).replace(
-                          /[0-9]/g,
-                          (digit) => "۰۱۲۳۴۵۶۷۸۹"[Number(digit)]
-                        )}
-                      </span>{" "}
-                      <span className="weight-option-price">
-                        {money(item.price)}
+                        {formatLabel(item.label)}
                       </span>
+
+                      <span className="weight-option-price">
+                        {money(finalPrice)}
+                      </span>
+
+                      {unavailable && (
+                        <small>ناموجود</small>
+                      )}
                     </button>
                   );
                 })}
@@ -117,35 +208,66 @@ export default function Product() {
           )}
 
           <div className="detail-price">
-            {currentPrice == null ? "—" : money(currentPrice)}{" "}
-            <small>/ {weighted ? option?.label || "وزن" : "هر عدد"}</small>
+            <div>
+              {option || !weighted ? money(currentPrice) : "—"}
+
+              {hasDiscount && (
+                <del>{money(oldFinalPrice)}</del>
+              )}
+            </div>
+
+            <small>
+              / {weighted ? option?.label || "وزن" : "هر عدد"}
+            </small>
+
+            {hasDiscount && (
+              <span className="product-discount-badge">
+                {formatLabel(discountPercent)}٪ تخفیف
+              </span>
+            )}
           </div>
+
           <div className="stock-line">
             {availableStock > 0 ? "موجود در انبار" : "ناموجود"}
           </div>
+
           <div className="buy-row">
             <div className="quantity">
-              <button onClick={() => setQty((q) => Math.max(1, q - 1))}>
+              <button
+                type="button"
+                onClick={() => setQty((q) => Math.max(1, q - 1))}
+                disabled={qty <= 1}
+              >
                 <Minus size={16} />
               </button>
+
               <b>{qty.toLocaleString("fa-IR")}</b>
+
               <button
-                onClick={() => setQty((q) => Math.min(availableStock, q + 1))}
+                type="button"
+                onClick={() =>
+                  setQty((q) => Math.min(availableStock, q + 1))
+                }
                 disabled={qty >= availableStock}
               >
                 <Plus size={16} />
               </button>
             </div>
+
             <button
+              type="button"
               className="btn btn-primary"
-              disabled={!availableStock || (weighted && !option)}
+              disabled={!canAdd}
               onClick={() => add(p, qty, option)}
             >
-              <ShoppingBag size={18} /> افزودن به سبد خرید
+              <ShoppingBag size={18} />
+              افزودن به سبد خرید
             </button>
           </div>
+
           <div className="detail-assurance">
-            <ShieldCheck /> خرید آسان و بسته‌بندی مطمئن
+            <ShieldCheck />
+            خرید آسان و بسته‌بندی مطمئن
           </div>
         </div>
       </div>

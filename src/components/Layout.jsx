@@ -1,4 +1,3 @@
-
 import { Link, NavLink, Outlet } from "react-router-dom";
 import {
   ShoppingBag,
@@ -12,7 +11,7 @@ import {
   LogIn,
 } from "lucide-react";
 import { useShop } from "../context/ShopContext";
-import { imageUrl } from "../api";
+import { money, imageUrl } from "../api";
 import { useState } from "react";
 
 export function Header() {
@@ -32,12 +31,11 @@ export function Header() {
       <header className="header">
         <div className="header-inner wrap">
           <Link to="/" className="brand" onClick={close}>
-            
-          <img
-  src="/images/golden-persian-emblem-on-cream.png"
-  alt="لوگوی خشکبار ابوتراب"
-  className="brand-logo"
-/>
+            <img
+              src="/images/golden-persian-emblem-on-cream.png"
+              alt="لوگوی خشکبار ابوتراب"
+              className="brand-logo"
+            />
             <span>
               ابوتراب
               <small>خشکبار و آجیل ممتاز</small>
@@ -52,11 +50,7 @@ export function Header() {
           </nav>
 
           <div className="header-actions">
-            <Link
-              to="/products"
-              className="header-search"
-              aria-label="جستجو"
-            >
+            <Link to="/products" className="header-search" aria-label="جستجو">
               <Search size={18} />
             </Link>
 
@@ -173,19 +167,53 @@ export default function Layout() {
   );
 }
 
+
 export function ProductCard({ product, index = 0 }) {
   const { add } = useShop();
   const [added, setAdded] = useState(false);
 
+  const weighted = product.saleType === "weight";
+
   const handleAdd = () => {
-    if (product.saleType === "weight") {
+    if (weighted) {
       window.location.href = `/product/${product.slug}`;
       return;
     }
+
     add(product);
     setAdded(true);
     window.setTimeout(() => setAdded(false), 1300);
   };
+
+  const packagingCost = Number(product.packagingCost) || 0;
+  const basePrice = Number(product.price) || 0;
+
+  const finalPrice = weighted
+    ? Math.min(
+        ...(product.weightOptions || [])
+          .filter((option) => Number(option.stock) > 0)
+          .map(
+            (option) =>
+              Number(option.price || 0) +
+              Number(option.packagingCost || 0)
+          )
+      )
+    : basePrice + packagingCost;
+
+  const hasAvailableWeight = (product.weightOptions || []).some(
+    (option) => Number(option.stock) > 0
+  );
+
+  const oldPrice = Number(product.compareAtPrice || 0) + packagingCost;
+
+  const hasDiscount =
+    !weighted &&
+    oldPrice > finalPrice &&
+    finalPrice > 0;
+
+  const discountPercent = hasDiscount
+    ? Math.round(((oldPrice - finalPrice) / oldPrice) * 100)
+    : 0;
 
   return (
     <article className="product-card" style={{ "--card-index": index }}>
@@ -212,6 +240,12 @@ export function ProductCard({ product, index = 0 }) {
           </span>
         )}
 
+        {hasDiscount && (
+          <span className="product-discount-badge">
+            {discountPercent.toLocaleString("fa-IR")}٪ تخفیف
+          </span>
+        )}
+
         <span className="product-view">
           مشاهده محصول <ArrowUpLeft size={14} />
         </span>
@@ -227,14 +261,30 @@ export function ProductCard({ product, index = 0 }) {
         </Link>
 
         <div className="product-bottom">
-          <strong>
-            {Number(product.saleType === "weight" && product.weightOptions?.length ? Math.min(...product.weightOptions.map((option) => Number(option.price))) : product.price).toLocaleString("fa-IR")}
-            <small> تومان</small>
-          </strong>
+          <div className="product-prices">
+            {hasDiscount && (
+              <del className="product-old-price">
+                {money(oldPrice)}
+              </del>
+            )}
+
+            <strong>
+              {Number.isFinite(finalPrice)
+                ? money(finalPrice)
+                : "ناموجود"}
+              {weighted && Number.isFinite(finalPrice) && (
+                <small> از</small>
+              )}
+            </strong>
+          </div>
 
           <button
             onClick={handleAdd}
-            disabled={product.saleType === "weight" ? !product.weightOptions?.some((option) => option.stock > 0) : !product.stock}
+            disabled={
+              weighted
+                ? !hasAvailableWeight
+                : Number(product.stock) <= 0
+            }
             className={`add-btn ${added ? "added" : ""}`}
             aria-label="افزودن به سبد"
           >
@@ -246,3 +296,4 @@ export function ProductCard({ product, index = 0 }) {
     </article>
   );
 }
+

@@ -33,24 +33,29 @@ function playOrderAlert() {
   try {
     const AudioContextClass = window.AudioContext || window.webkitAudioContext;
     if (!AudioContextClass) return;
+
     const context = new AudioContextClass();
     const now = context.currentTime;
+
     [660, 880].forEach((frequency, index) => {
       const oscillator = context.createOscillator();
       const gain = context.createGain();
+
       oscillator.type = "sine";
       oscillator.frequency.value = frequency;
       gain.gain.setValueAtTime(0.0001, now + index * 0.16);
       gain.gain.exponentialRampToValueAtTime(0.12, now + index * 0.16 + 0.025);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + index * 0.16 + 0.13);
+
       oscillator.connect(gain);
       gain.connect(context.destination);
       oscillator.start(now + index * 0.16);
       oscillator.stop(now + index * 0.16 + 0.14);
     });
+
     window.setTimeout(() => context.close(), 650);
   } catch {
-    // Audio is optional; the visual order alert still appears.
+    // Audio is optional.
   }
 }
 
@@ -74,6 +79,7 @@ export function AdminLogin() {
     e.preventDefault();
     setBusy(true);
     setError("");
+
     try {
       const { data } = await api.post("/admin/login", { email, password });
       localStorage.setItem("daneh_admin_token", data.token);
@@ -91,9 +97,11 @@ export function AdminLogin() {
         <div className="admin-logo">
           <Store size={25} />
         </div>
+
         <span className="eyebrow">ABOTORAB ADMIN</span>
         <h1>خوش برگشتی!</h1>
         <p>برای مدیریت فروشگاه وارد شو.</p>
+
         <label>
           ایمیل
           <input
@@ -104,6 +112,7 @@ export function AdminLogin() {
             dir="ltr"
           />
         </label>
+
         <label>
           رمز عبور
           <input
@@ -114,10 +123,13 @@ export function AdminLogin() {
             dir="ltr"
           />
         </label>
+
         {error && <div className="form-error">{error}</div>}
+
         <button className="btn btn-primary full-btn" disabled={busy}>
           {busy ? "در حال ورود..." : "ورود به پنل مدیریت"}
         </button>
+
         <Link to="/" className="continue-link">
           بازگشت به فروشگاه
         </Link>
@@ -136,12 +148,14 @@ export function Admin() {
   const [categoryModal, setCategoryModal] = useState(false);
   const [productEdit, setProductEdit] = useState(null);
   const [categoryEdit, setCategoryEdit] = useState(null);
+
   const [productForm, setProductForm] = useState({
     name: "",
     slug: "",
     description: "",
     saleType: "piece",
     price: "",
+    packagingCost: "0",
     weightOptions: [],
     compareAtPrice: "",
     image: "",
@@ -150,12 +164,14 @@ export function Admin() {
     featured: false,
     active: true,
   });
+
   const [categoryForm, setCategoryForm] = useState({
     name: "",
     slug: "",
     description: "",
     image: "",
   });
+
   const [productPreview, setProductPreview] = useState("");
   const [categoryPreview, setCategoryPreview] = useState("");
   const [uploading, setUploading] = useState(false);
@@ -166,6 +182,7 @@ export function Admin() {
   const [soundEnabled, setSoundEnabled] = useState(
     () => localStorage.getItem("abotorab_order_sound") !== "off"
   );
+
   const nav = useNavigate();
 
   const load = async () => {
@@ -176,6 +193,7 @@ export function Admin() {
         api.get("/admin/categories"),
         api.get("/admin/orders"),
       ]);
+
       setStats(s.data);
       setProducts(p.data);
       setCats(c.data);
@@ -187,12 +205,14 @@ export function Admin() {
       }
     }
   };
+
   useEffect(() => {
     load();
   }, []);
 
   useEffect(() => {
     if (!("serviceWorker" in navigator) || !("PushManager" in window)) return;
+
     navigator.serviceWorker
       .register("/sw.js")
       .then((registration) => registration.pushManager.getSubscription())
@@ -211,8 +231,10 @@ export function Admin() {
     }
 
     setPushBusy(true);
+
     try {
       const permission = await Notification.requestPermission();
+
       if (permission !== "granted") {
         setMessage("اجازه نمایش اعلان را در تنظیمات مرورگر فعال کن.");
         return;
@@ -220,7 +242,9 @@ export function Admin() {
 
       const registration = await navigator.serviceWorker.register("/sw.js");
       const { data } = await api.get("/admin/push/vapid-public");
+
       let subscription = await registration.pushManager.getSubscription();
+
       if (!subscription) {
         subscription = await registration.pushManager.subscribe({
           userVisibleOnly: true,
@@ -229,6 +253,7 @@ export function Admin() {
       }
 
       await api.post("/admin/push/subscribe", subscription.toJSON());
+
       setPushEnabled(true);
       setMessage("اعلان سفارش جدید روی این دستگاه فعال شد.");
     } catch (error) {
@@ -241,10 +266,13 @@ export function Admin() {
   useEffect(() => {
     const token = localStorage.getItem("daneh_admin_token");
     if (!token) return undefined;
+
     const controller = new AbortController();
+
     const apiBase = (
       import.meta.env.VITE_API_URL || "http://localhost:5000/api"
     ).replace(/\/$/, "");
+
     const streamUrl = `${apiBase}/admin/events`;
 
     const connectStream = async () => {
@@ -253,25 +281,36 @@ export function Admin() {
           headers: { Authorization: `Bearer ${token}` },
           signal: controller.signal,
         });
-        if (!response.ok || !response.body)
+
+        if (!response.ok || !response.body) {
           throw new Error("اتصال اعلان‌ها برقرار نشد.");
+        }
+
         const reader = response.body.getReader();
         const decoder = new TextDecoder();
         let buffer = "";
+
         while (!controller.signal.aborted) {
           const { value, done } = await reader.read();
           if (done) break;
+
           buffer += decoder.decode(value, { stream: true });
+
           const blocks = buffer.split(/\r?\n\r?\n/);
           buffer = blocks.pop() || "";
+
           for (const block of blocks) {
             const eventName = block.match(/^event:\s*(.+)$/m)?.[1]?.trim();
             const dataLine = block.match(/^data:\s*(.+)$/m)?.[1];
+
             if (eventName !== "order:new" || !dataLine) continue;
+
             try {
               const order = JSON.parse(dataLine);
+
               setNewOrderQueue((queue) => [...queue, order]);
               load();
+
               if (soundEnabled) playOrderAlert();
             } catch (error) {
               console.warn("Invalid order notification payload:", error);
@@ -279,27 +318,33 @@ export function Admin() {
           }
         }
       } catch (error) {
-        if (!controller.signal.aborted)
+        if (!controller.signal.aborted) {
           console.warn("Order notification stream:", error.message);
+        }
       }
     };
+
     connectStream();
+
     return () => controller.abort();
   }, [soundEnabled]);
 
   const openProduct = (product) => {
     setProductEdit(product || null);
+
     setProductForm(
       product
         ? {
             ...product,
             category: product.category?._id || product.category,
             saleType: product.saleType || "piece",
-            price: product.price,
+            price: String(product.price ?? ""),
+            packagingCost: String(product.packagingCost ?? 0),
             weightOptions: (product.weightOptions || []).map((option) => ({
               ...option,
-              price: String(option.price),
-              stock: String(option.stock),
+              price: String(option.price ?? ""),
+              stock: String(option.stock ?? 0),
+              packagingCost: String(option.packagingCost ?? 0),
             })),
             compareAtPrice: product.compareAtPrice || 0,
           }
@@ -309,6 +354,7 @@ export function Admin() {
             description: "",
             saleType: "piece",
             price: "",
+            packagingCost: "0",
             weightOptions: [],
             compareAtPrice: "",
             image: "",
@@ -318,6 +364,7 @@ export function Admin() {
             active: true,
           }
     );
+
     setProductPreview(imageUrl(product?.image) || "");
     setMessage("");
     setProductModal(true);
@@ -325,6 +372,7 @@ export function Admin() {
 
   const openCategory = (category) => {
     setCategoryEdit(category || null);
+
     setCategoryForm(
       category
         ? {
@@ -335,6 +383,7 @@ export function Admin() {
           }
         : { name: "", slug: "", description: "", image: "" }
     );
+
     setCategoryPreview(imageUrl(category?.image) || "");
     setMessage("");
     setCategoryModal(true);
@@ -342,6 +391,7 @@ export function Admin() {
 
   const uploadImage = async (file, kind) => {
     if (!file) return;
+
     if (
       !["image/jpeg", "image/png", "image/webp", "image/gif"].includes(
         file.type
@@ -350,18 +400,24 @@ export function Admin() {
       setMessage("فرمت تصویر باید JPG، PNG، WEBP یا GIF باشد.");
       return;
     }
+
     if (file.size > 5 * 1024 * 1024) {
       setMessage("حجم تصویر نباید بیشتر از ۵ مگابایت باشد.");
       return;
     }
+
     const body = new FormData();
     body.append("image", file);
+
     setUploading(true);
     setMessage("");
+
     try {
       const endpoint =
         kind === "category" ? "/admin/upload/category" : "/admin/upload";
+
       const { data } = await api.post(endpoint, body);
+
       if (kind === "category") {
         setCategoryForm((current) => ({ ...current, image: data.url }));
         setCategoryPreview(imageUrl(data.url));
@@ -378,6 +434,7 @@ export function Admin() {
 
   const saveProduct = async (e) => {
     e.preventDefault();
+
     if (
       productForm.saleType === "weight" &&
       (!productForm.weightOptions?.length ||
@@ -391,9 +448,11 @@ export function Admin() {
       );
       return;
     }
+
     try {
       const payload = {
         ...productForm,
+
         price:
           productForm.saleType === "weight"
             ? Math.min(
@@ -402,21 +461,34 @@ export function Admin() {
                 )
               )
             : Number(productForm.price),
+
+        packagingCost:
+          productForm.saleType === "piece"
+            ? Number(productForm.packagingCost) || 0
+            : 0,
+
         saleType: productForm.saleType,
+
         weightOptions:
           productForm.saleType === "weight"
             ? productForm.weightOptions.map((option) => ({
                 ...option,
                 price: Number(option.price),
                 stock: Number(option.stock),
+                packagingCost: Number(option.packagingCost) || 0,
               }))
             : [],
+
         compareAtPrice: Number(productForm.compareAtPrice) || 0,
         stock: Number(productForm.stock),
       };
-      if (productEdit)
+
+      if (productEdit) {
         await api.put(`/admin/products/${productEdit._id}`, payload);
-      else await api.post("/admin/products", payload);
+      } else {
+        await api.post("/admin/products", payload);
+      }
+
       setProductModal(false);
       setMessage("محصول ذخیره شد.");
       load();
@@ -427,6 +499,7 @@ export function Admin() {
 
   const saveCategory = async (e) => {
     e.preventDefault();
+
     try {
       const payload = {
         name: categoryForm.name.trim(),
@@ -434,9 +507,13 @@ export function Admin() {
         description: categoryForm.description.trim(),
         image: categoryForm.image,
       };
-      if (categoryEdit)
+
+      if (categoryEdit) {
         await api.put(`/admin/categories/${categoryEdit._id}`, payload);
-      else await api.post("/admin/categories", payload);
+      } else {
+        await api.post("/admin/categories", payload);
+      }
+
       setCategoryModal(false);
       setMessage("دسته‌بندی ذخیره شد.");
       await load();
@@ -447,6 +524,7 @@ export function Admin() {
 
   const deleteProduct = async (id) => {
     if (!confirm("از حذف این محصول مطمئنی؟")) return;
+
     try {
       await api.delete(`/admin/products/${id}`);
       load();
@@ -457,6 +535,7 @@ export function Admin() {
 
   const deleteCategory = async (id) => {
     if (!confirm("این دسته‌بندی حذف شود؟")) return;
+
     try {
       await api.delete(`/admin/categories/${id}`);
       await load();
@@ -486,6 +565,7 @@ export function Admin() {
             ابوتراب<small>مدیریت فروشگاه</small>
           </span>
         </Link>
+
         <div className="admin-nav">
           {[
             ["dashboard", LayoutDashboard, "داشبورد"],
@@ -503,6 +583,7 @@ export function Admin() {
             </button>
           ))}
         </div>
+
         <button
           className="logout-btn"
           onClick={() => {
@@ -529,6 +610,7 @@ export function Admin() {
               }
             </h1>
           </div>
+
           <div className="admin-top-actions">
             <button
               className="order-sound-toggle"
@@ -543,6 +625,7 @@ export function Admin() {
             >
               <BellRing size={17} />
             </button>
+
             {newOrderQueue.length > 0 && (
               <button
                 className="order-notification-count"
@@ -552,6 +635,7 @@ export function Admin() {
                 {newOrderQueue.length.toLocaleString("fa-IR")} سفارش جدید
               </button>
             )}
+
             <button
               className="order-sound-toggle"
               onClick={() =>
@@ -567,11 +651,13 @@ export function Admin() {
             >
               {soundEnabled ? <Volume2 size={17} /> : <VolumeX size={17} />}
             </button>
+
             <Link to="/" className="view-store">
               مشاهده فروشگاه ↗
             </Link>
           </div>
         </div>
+
         {message && (
           <div className="admin-message">
             {message}
@@ -591,6 +677,7 @@ export function Admin() {
                 <small>کل محصولات</small>
                 <strong>{(stats.products || 0).toLocaleString("fa-IR")}</strong>
               </div>
+
               <div className="stat-card">
                 <span>
                   <ClipboardList />
@@ -598,6 +685,7 @@ export function Admin() {
                 <small>کل سفارش‌ها</small>
                 <strong>{(stats.orders || 0).toLocaleString("fa-IR")}</strong>
               </div>
+
               <div className="stat-card">
                 <span>
                   <Clock />
@@ -605,6 +693,7 @@ export function Admin() {
                 <small>سفارش‌های جدید</small>
                 <strong>{(stats.pending || 0).toLocaleString("fa-IR")}</strong>
               </div>
+
               <div className="stat-card">
                 <span>
                   <Wallet />
@@ -613,11 +702,13 @@ export function Admin() {
                 <strong>{money(stats.revenue)}</strong>
               </div>
             </div>
+
             <section className="admin-panel">
               <div className="panel-heading">
                 <h3>آخرین سفارش‌ها</h3>
                 <button onClick={() => setTab("orders")}>مشاهده همه</button>
               </div>
+
               <OrdersTable
                 orders={orders.slice(0, 5)}
                 changeStatus={changeStatus}
@@ -634,6 +725,7 @@ export function Admin() {
                 <Plus size={17} /> محصول جدید
               </button>
             </div>
+
             <div className="admin-table-wrap">
               <table className="admin-table">
                 <thead>
@@ -646,6 +738,7 @@ export function Admin() {
                     <th>عملیات</th>
                   </tr>
                 </thead>
+
                 <tbody>
                   {products.map((p) => (
                     <tr key={p._id}>
@@ -659,18 +752,28 @@ export function Admin() {
                           <b>{p.name}</b>
                         </div>
                       </td>
+
                       <td>{p.category?.name}</td>
+
                       <td>
                         {p.saleType === "weight"
                           ? (p.weightOptions || []).length
                             ? `از ${money(
                                 Math.min(
-                                  ...p.weightOptions.map((o) => Number(o.price))
+                                  ...p.weightOptions.map(
+                                    (o) =>
+                                      Number(o.price || 0) +
+                                      Number(o.packagingCost || 0)
+                                  )
                                 )
                               )}`
                             : "بدون گزینه وزن"
-                          : money(p.price)}
+                          : money(
+                              Number(p.price || 0) +
+                                Number(p.packagingCost || 0)
+                            )}
                       </td>
+
                       <td>
                         {p.saleType === "weight"
                           ? (p.weightOptions || [])
@@ -682,6 +785,7 @@ export function Admin() {
                               .toLocaleString("fa-IR")
                           : Number(p.stock || 0).toLocaleString("fa-IR")}
                       </td>
+
                       <td>
                         <span
                           className={`status-pill ${
@@ -691,6 +795,7 @@ export function Admin() {
                           {p.active ? "فعال" : "غیرفعال"}
                         </span>
                       </td>
+
                       <td>
                         <div className="table-actions">
                           <button onClick={() => openProduct(p)}>
@@ -720,6 +825,7 @@ export function Admin() {
                 <Plus size={17} /> دسته‌بندی جدید
               </button>
             </div>
+
             <div className="category-admin-list">
               {cats.map((c) => (
                 <div key={c._id} className="category-admin-row">
@@ -730,10 +836,12 @@ export function Admin() {
                       e.currentTarget.style.visibility = "hidden";
                     }}
                   />
+
                   <span className="category-admin-name">
                     <b>{c.name}</b>
                     <small>{c.slug}</small>
                   </span>
+
                   <div className="table-actions">
                     <button
                       aria-label="ویرایش دسته‌بندی"
@@ -750,6 +858,7 @@ export function Admin() {
                   </div>
                 </div>
               ))}
+
               {!cats.length && (
                 <p className="table-empty">هنوز دسته‌بندی‌ای ثبت نشده است.</p>
               )}
@@ -782,6 +891,7 @@ export function Admin() {
                   <X />
                 </button>
               </div>
+
               <div className="form-grid">
                 <label>
                   نام محصول
@@ -793,6 +903,7 @@ export function Admin() {
                     }
                   />
                 </label>
+
                 <label>
                   شناسه انگلیسی
                   <input
@@ -804,6 +915,7 @@ export function Admin() {
                     }
                   />
                 </label>
+
                 <label>
                   نوع فروش
                   <select
@@ -819,10 +931,12 @@ export function Admin() {
                     <option value="weight">وزنی (گرمی/کیلویی)</option>
                   </select>
                 </label>
+
                 {productForm.saleType === "weight" ? (
                   <div className="span-2">
                     <div className="panel-heading">
                       <b>وزن‌ها و قیمت‌ها</b>
+
                       <button
                         type="button"
                         className="btn btn-secondary"
@@ -831,7 +945,12 @@ export function Admin() {
                             ...productForm,
                             weightOptions: [
                               ...(productForm.weightOptions || []),
-                              { label: "", price: "", stock: "0" },
+                              {
+                                label: "",
+                                price: "",
+                                stock: "0",
+                                packagingCost: "0",
+                              },
                             ],
                           })
                         }
@@ -839,6 +958,7 @@ export function Admin() {
                         <Plus size={15} /> افزودن وزن
                       </button>
                     </div>
+
                     {(productForm.weightOptions || []).map((option, index) => (
                       <div className="form-grid" key={index}>
                         <label>
@@ -860,6 +980,7 @@ export function Admin() {
                             }
                           />
                         </label>
+
                         <label>
                           قیمت (تومان)
                           <input
@@ -880,6 +1001,31 @@ export function Admin() {
                             }
                           />
                         </label>
+
+                        <label>
+                          هزینه بسته‌بندی (تومان)
+                          <input
+                            type="number"
+                            min="0"
+                            value={option.packagingCost ?? "0"}
+                            onChange={(e) =>
+                              setProductForm({
+                                ...productForm,
+                                weightOptions: productForm.weightOptions.map(
+                                  (v, i) =>
+                                    i === index
+                                      ? {
+                                          ...v,
+                                          packagingCost: e.target.value,
+                                        }
+                                      : v
+                                ),
+                              })
+                            }
+                            placeholder="مثلاً ۲۰۰۰"
+                          />
+                        </label>
+
                         <label>
                           موجودی این وزن
                           <input
@@ -900,6 +1046,7 @@ export function Admin() {
                             }
                           />
                         </label>
+
                         <button
                           type="button"
                           className="remove-btn"
@@ -916,27 +1063,51 @@ export function Admin() {
                         </button>
                       </div>
                     ))}
+
                     {!productForm.weightOptions?.length && (
                       <small>برای این محصول حداقل یک وزن اضافه کن.</small>
                     )}
                   </div>
                 ) : (
-                  <label>
-                    قیمت هر عدد (تومان)
-                    <input
-                      type="number"
-                      min="0"
-                      required
-                      value={productForm.price}
-                      onChange={(e) =>
-                        setProductForm({
-                          ...productForm,
-                          price: e.target.value,
-                        })
-                      }
-                    />
-                  </label>
+                  <>
+                    <label>
+                      قیمت هر عدد (تومان)
+                      <input
+                        type="number"
+                        min="0"
+                        required
+                        value={productForm.price}
+                        onChange={(e) =>
+                          setProductForm({
+                            ...productForm,
+                            price: e.target.value,
+                          })
+                        }
+                      />
+                    </label>
+
+                    <label>
+                      هزینه بسته‌بندی (تومان)
+                      <input
+                        type="number"
+                        min="0"
+                        value={productForm.packagingCost}
+                        onChange={(e) =>
+                          setProductForm({
+                            ...productForm,
+                            packagingCost: e.target.value,
+                          })
+                        }
+                        placeholder="مثلاً ۳۰۰۰"
+                      />
+                      <small>
+                        این مبلغ به قیمت محصول اضافه می‌شود و جداگانه به مشتری
+                        نمایش داده نمی‌شود.
+                      </small>
+                    </label>
+                  </>
                 )}
+
                 <label>
                   قیمت قبل از تخفیف
                   <input
@@ -951,6 +1122,7 @@ export function Admin() {
                     }
                   />
                 </label>
+
                 {productForm.saleType !== "weight" && (
                   <label>
                     موجودی
@@ -967,6 +1139,7 @@ export function Admin() {
                     />
                   </label>
                 )}
+
                 <label>
                   دسته‌بندی
                   <select
@@ -987,8 +1160,10 @@ export function Admin() {
                     ))}
                   </select>
                 </label>
+
                 <div className="span-2 image-upload-field">
                   <label>تصویر محصول</label>
+
                   <ImagePicker
                     id="product-image-picker"
                     preview={productPreview}
@@ -996,17 +1171,22 @@ export function Admin() {
                     onSelect={(file) => uploadImage(file, "product")}
                     title="انتخاب تصویر محصول"
                   />
+
                   <input
                     className="image-url-fallback"
                     dir="ltr"
                     placeholder="یا آدرس تصویر را وارد کنید"
                     value={productForm.image}
                     onChange={(e) => {
-                      setProductForm({ ...productForm, image: e.target.value });
+                      setProductForm({
+                        ...productForm,
+                        image: e.target.value,
+                      });
                       setProductPreview(imageUrl(e.target.value));
                     }}
                   />
                 </div>
+
                 <label className="span-2">
                   توضیحات
                   <textarea
@@ -1020,6 +1200,7 @@ export function Admin() {
                     }
                   />
                 </label>
+
                 <label className="check-label">
                   <input
                     type="checkbox"
@@ -1033,6 +1214,7 @@ export function Admin() {
                   />{" "}
                   محصول ویژه
                 </label>
+
                 <label className="check-label">
                   <input
                     type="checkbox"
@@ -1047,6 +1229,7 @@ export function Admin() {
                   فعال در فروشگاه
                 </label>
               </div>
+
               <button className="btn btn-primary full-btn" disabled={uploading}>
                 {uploading ? "در حال آپلود تصویر…" : "ذخیره محصول"}
               </button>
@@ -1072,6 +1255,7 @@ export function Admin() {
                   <X />
                 </button>
               </div>
+
               <div className="form-grid">
                 <label>
                   نام دسته‌بندی
@@ -1084,6 +1268,7 @@ export function Admin() {
                     placeholder="مثلاً آجیل و مغزها"
                   />
                 </label>
+
                 <label>
                   شناسه انگلیسی (Slug)
                   <input
@@ -1096,8 +1281,10 @@ export function Admin() {
                     placeholder="مثلاً nuts"
                   />
                 </label>
+
                 <div className="span-2 image-upload-field">
                   <label>تصویر دسته‌بندی</label>
+
                   <ImagePicker
                     id="category-image-picker"
                     preview={categoryPreview}
@@ -1105,6 +1292,7 @@ export function Admin() {
                     onSelect={(file) => uploadImage(file, "category")}
                     title="انتخاب تصویر دسته‌بندی"
                   />
+
                   <input
                     className="image-url-fallback"
                     dir="ltr"
@@ -1119,6 +1307,7 @@ export function Admin() {
                     }}
                   />
                 </div>
+
                 <label className="span-2">
                   توضیحات
                   <textarea
@@ -1134,6 +1323,7 @@ export function Admin() {
                   />
                 </label>
               </div>
+
               <button className="btn btn-primary full-btn" disabled={uploading}>
                 {uploading ? "در حال آپلود تصویر…" : "ذخیره دسته‌بندی"}
               </button>
@@ -1156,6 +1346,7 @@ export function Admin() {
                 <span className="order-alert-icon">
                   <Bell size={22} />
                 </span>
+
                 <button
                   type="button"
                   aria-label="بستن اعلان"
@@ -1164,23 +1355,29 @@ export function Admin() {
                   <X size={20} />
                 </button>
               </div>
+
               <span className="eyebrow">ABOTORAB / NEW ORDER</span>
               <h2>یک سفارش جدید ثبت شد!</h2>
+
               <p className="order-alert-number">
                 شماره سفارش: <b>{newOrderQueue[0].orderNumber}</b>
               </p>
+
               <strong className="order-alert-total">
                 {money(newOrderQueue[0].total)}
               </strong>
+
               <div className="order-alert-details">
                 <div>
                   <span>نام مشتری</span>
                   <b>{newOrderQueue[0].customer?.name || "—"}</b>
                 </div>
+
                 <div>
                   <span>شماره تماس</span>
                   <b dir="ltr">{newOrderQueue[0].customer?.phone || "—"}</b>
                 </div>
+
                 <div style={{ gridColumn: "1 / -1" }}>
                   <span>آدرس گیرنده</span>
                   <b style={{ lineHeight: 1.9 }}>
@@ -1192,6 +1389,7 @@ export function Admin() {
                   <span>کد پستی</span>
                   <b>{newOrderQueue[0].customer?.postalCode || "ثبت نشده"}</b>
                 </div>
+
                 <div>
                   <span>تعداد اقلام</span>
                   <b>
@@ -1203,6 +1401,7 @@ export function Admin() {
                       .toLocaleString("fa-IR")}
                   </b>
                 </div>
+
                 <div>
                   <span>روش پرداخت</span>
                   <b>
@@ -1212,6 +1411,7 @@ export function Admin() {
                   </b>
                 </div>
               </div>
+
               <div className="order-alert-items">
                 {(newOrderQueue[0].items || []).map((item, index) => (
                   <div key={`${item.name}-${index}`}>
@@ -1223,6 +1423,7 @@ export function Admin() {
                   </div>
                 ))}
               </div>
+
               <div className="order-alert-actions">
                 <button
                   className="btn btn-primary"
@@ -1234,6 +1435,7 @@ export function Admin() {
                 >
                   مشاهده سفارش‌ها <ShoppingBag size={16} />
                 </button>
+
                 <button
                   className="order-alert-dismiss"
                   onClick={() => setNewOrderQueue((queue) => queue.slice(1))}
@@ -1241,6 +1443,7 @@ export function Admin() {
                   بعداً
                 </button>
               </div>
+
               {newOrderQueue.length > 1 && (
                 <small className="order-alert-pending">
                   {(newOrderQueue.length - 1).toLocaleString("fa-IR")} اعلان
@@ -1268,6 +1471,7 @@ function ImagePicker({ id, preview, uploading, onSelect, title }) {
           e.target.value = "";
         }}
       />
+
       <label htmlFor={id} className="upload-picker-label">
         {preview ? (
           <img src={preview} alt="پیش‌نمایش تصویر" />
@@ -1279,6 +1483,7 @@ function ImagePicker({ id, preview, uploading, onSelect, title }) {
           </span>
         )}
       </label>
+
       {uploading && (
         <span className="upload-progress">در حال آپلود تصویر…</span>
       )}
@@ -1320,6 +1525,7 @@ function OrdersTable({ orders, changeStatus }) {
                 <tr key={o._id}>
                   <td>
                     <b>{o.orderNumber}</b>
+
                     <button
                       type="button"
                       onClick={() => toggleOrder(o._id)}

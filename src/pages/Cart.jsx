@@ -2,25 +2,31 @@ import { Link } from "react-router-dom";
 import { Trash2, Minus, Plus, ArrowLeft, ShoppingBag } from "lucide-react";
 import { useShop } from "../context/ShopContext";
 import { money, imageUrl } from "../api";
+
 export default function Cart() {
   const { cart, update, remove, subtotal } = useShop();
+
   const shipping = subtotal >= 1500000 || subtotal === 0 ? 0 : 75000;
+
   return (
     <div className="wrap cart-page">
       <div className="breadcrumb">
         <Link to="/">خانه</Link>
         <span>/</span> سبد خرید
       </div>
+
       <div className="page-title">
         <span className="eyebrow">انتخاب‌های تو</span>
         <h1>سبد خرید</h1>
         <p>یک نگاه آخر به انتخاب‌های خوشمزه‌ات.</p>
       </div>
+
       {!cart.length ? (
         <div className="empty-state">
           <ShoppingBag size={42} />
           <h2>سبدت هنوز خالیه!</h2>
           <p>وقتشه یه انتخاب خوشمزه داشته باشی.</p>
+
           <Link to="/products" className="btn btn-primary">
             رفتن به فروشگاه <ArrowLeft />
           </Link>
@@ -37,20 +43,32 @@ export default function Cart() {
                   }
                   alt={p.name}
                   onError={(e) => {
+                    e.currentTarget.onerror = null;
                     e.currentTarget.src =
                       "https://images.unsplash.com/photo-1508061253366-f7da158b6d46?w=800";
                   }}
                 />
+
                 <div className="cart-item-info">
                   <Link to={`/product/${p.slug}`}>
                     <h3>{p.name}</h3>
                   </Link>
-                  <span>{money(p.price)}{p.variantLabel ? ` / ${p.variantLabel}` : " / هر عدد"}</span>
+
+                  <span>
+                    {money(p.price)}
+                    {p.variantLabel ? ` / ${p.variantLabel}` : " / هر عدد"}
+                  </span>
+
                   <div className="quantity">
-                    <button onClick={() => update(p.cartKey, p.quantity - 1)}>
+                    <button
+                      onClick={() => update(p.cartKey, p.quantity - 1)}
+                      disabled={p.quantity <= 1}
+                    >
                       <Minus size={14} />
                     </button>
+
                     <b>{p.quantity.toLocaleString("fa-IR")}</b>
+
                     <button
                       onClick={() => update(p.cartKey, p.quantity + 1)}
                       disabled={p.quantity >= p.stock}
@@ -59,7 +77,9 @@ export default function Cart() {
                     </button>
                   </div>
                 </div>
+
                 <strong>{money(p.price * p.quantity)}</strong>
+
                 <button
                   className="remove-btn"
                   onClick={() => remove(p.cartKey)}
@@ -70,16 +90,20 @@ export default function Cart() {
               </div>
             ))}
           </div>
+
           <aside className="summary-card">
             <h3>خلاصه سفارش</h3>
+
             <div>
               <span>جمع محصولات</span>
               <b>{money(subtotal)}</b>
             </div>
+
             <div>
               <span>هزینه ارسال</span>
               <b>{shipping ? money(shipping) : "رایگان"}</b>
             </div>
+
             <small>
               {subtotal < 1500000
                 ? `با خرید ${money(
@@ -87,13 +111,16 @@ export default function Cart() {
                   )} بیشتر، ارسال رایگان می‌شود.`
                 : "هزینه ارسال برای شما رایگان شد."}
             </small>
+
             <div className="summary-total">
               <span>مبلغ قابل پرداخت</span>
               <b>{money(subtotal + shipping)}</b>
             </div>
+
             <Link to="/checkout" className="btn btn-primary full-btn">
               ادامه و ثبت سفارش <ArrowLeft />
             </Link>
+
             <Link to="/products" className="continue-link">
               بازگشت به فروشگاه
             </Link>
