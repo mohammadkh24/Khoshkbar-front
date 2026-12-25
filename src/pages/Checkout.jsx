@@ -1,11 +1,17 @@
-import { useState } from "react";
+
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft, CheckCircle2 } from "lucide-react";
 import api, { money } from "../api";
 import { useShop } from "../context/ShopContext";
 
 const PAYMENT_IBAN = "IR910600000000100417294062";
-const SUPPORT_ID = "abutorab1001";
+const SUPPORT_ID = "abotorab1001";
+
+const defaultPaymentMethods = {
+  online: false,
+  cashOnDelivery: true,
+};
 
 export default function Checkout() {
   const { cart, subtotal, clear } = useShop();
@@ -23,13 +29,115 @@ export default function Checkout() {
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(null);
 
-  const shipping = subtotal >= 1500000 ? 0 : 75000;
+  const [shippingSettings, setShippingSettings] = useState({
+    shippingCost: 75000,
+    freeShippingThreshold: 1500000,
+  });
 
-  const change = (e) => setForm({ ...form, [e.target.name]: e.target.value });
+  const [paymentMethods, setPaymentMethods] = useState(
+    defaultPaymentMethods
+  );
+
+  const [settingsLoading, setSettingsLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+
+    const loadSettings = async () => {
+      try {
+        const [shippingResponse, paymentResponse] = await Promise.all([
+          api.get("/settings/shipping"),
+          api.get("/settings/payment-methods"),
+        ]);
+
+        if (!active) return;
+
+        const shippingData = shippingResponse.data || {};
+        const paymentData = paymentResponse.data?.paymentMethods || {};
+
+        setShippingSettings({
+          shippingCost: Number(shippingData.shippingCost) || 0,
+          freeShippingThreshold:
+            Number(shippingData.freeShippingThreshold) || 0,
+        });
+
+        const methods = {
+          online: Boolean(paymentData.online),
+          cashOnDelivery: Boolean(paymentData.cashOnDelivery),
+        };
+
+        setPaymentMethods(methods);
+
+        setForm((previous) => {
+          const currentEnabled =
+            (previous.paymentMethod === "online" && methods.online) ||
+            (previous.paymentMethod === "cash_on_delivery" &&
+              methods.cashOnDelivery);
+
+          if (currentEnabled) return previous;
+
+          return {
+            ...previous,
+            paymentMethod: methods.online
+              ? "online"
+              : methods.cashOnDelivery
+                ? "cash_on_delivery"
+                : "",
+          };
+        });
+      } catch (error) {
+        console.error("Could not load checkout settings:", error);
+
+        if (active) {
+          setError("دریافت تنظیمات فروشگاه انجام نشد. صفحه را دوباره بارگذاری کن.");
+        }
+      } finally {
+        if (active) setSettingsLoading(false);
+      }
+    };
+
+    loadSettings();
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const shipping =
+    subtotal >= shippingSettings.freeShippingThreshold
+      ? 0
+      : shippingSettings.shippingCost;
+
+  const total = subtotal + shipping;
+
+  const hasPaymentMethod =
+    paymentMethods.online || paymentMethods.cashOnDelivery;
+
+  const change = (e) => {
+    setForm((previous) => ({
+      ...previous,
+      [e.target.name]: e.target.value,
+    }));
+  };
 
   const submit = async (e) => {
     e.preventDefault();
     setError("");
+
+    if (!hasPaymentMethod) {
+      setError("در حال حاضر هیچ روش پرداختی توسط فروشگاه فعال نیست.");
+      return;
+    }
+
+    if (
+      (form.paymentMethod === "online" && !paymentMethods.online) ||
+      (form.paymentMethod === "cash_on_delivery" &&
+        !paymentMethods.cashOnDelivery)
+    ) {
+      setError("روش پرداخت انتخاب‌شده در حال حاضر فعال نیست.");
+      return;
+    }
+
     setBusy(true);
 
     try {
@@ -53,14 +161,17 @@ export default function Checkout() {
       setDone(data);
     } catch (err) {
       setError(
-        err.response?.data?.message || "ثبت سفارش انجام نشد. دوباره تلاش کن."
+        err.response?.data?.message ||
+          "ثبت سفارش انجام نشد. دوباره تلاش کن."
       );
     } finally {
       setBusy(false);
     }
   };
 
-  if (done)
+  if (done) {
+    const isOnlinePayment = done.paymentMethod === "online";
+
     return (
       <div className="wrap success-state">
         <CheckCircle2 size={48} />
@@ -71,52 +182,72 @@ export default function Checkout() {
           سفارش تو با شماره <b>{done.orderNumber}</b> ثبت شده.
         </p>
 
-        <div className="payment-guide">
-          <h3>تکمیل فرایند پرداخت</h3>
+        {isOnlinePayment ? (
+          <div className="payment-guide">
+            <h3>تکمیل فرایند پرداخت</h3>
 
-          <p>
-            لطفاً مبلغ سفارش را به شماره شبای زیر واریز کن و تصویر فیش واریزی را
-            برای تأیید سفارش به پشتیبانی ایتا بفرست.
-          </p>
+            <p>
+              لطفاً مبلغ سفارش را به شماره شبای زیر واریز کن و تصویر فیش
+              واریزی را برای تأیید سفارش به پشتیبانی ایتا بفرست.
+            </p>
 
-          <div className="payment-iban">
-            <span>شماره شبا</span>
-            <strong dir="ltr">IR91 0600 0000 0010 0417 2940 62</strong>
+            <div className="payment-iban">
+              <span>شماره شبا</span>
+              <strong dir="ltr">
+                IR91 0600 0000 0010 0417 2940 62
+              </strong>
+            </div>
+
+            <div className="payment-order">
+              <span>مبلغ قابل پرداخت</span>
+              <strong>{money(done.total)}</strong>
+            </div>
+
+            <a
+              className="payment-support"
+              href={`https://eitaa.com/${SUPPORT_ID}`}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <b dir="ltr">@{SUPPORT_ID}</b>
+              <span>: ارسال فیش به پشتیبانی ایتا</span>
+            </a>
+
+            <small className="payment-note">
+              لطفاً شماره سفارش را نیز همراه تصویر فیش ارسال کن.
+            </small>
           </div>
+        ) : (
+          <div className="payment-guide">
+            <h3>پرداخت هنگام تحویل</h3>
 
-          <div className="payment-order">
-            <span>مبلغ قابل پرداخت</span>
-            <strong>{money(done.total)}</strong>
+            <p>
+              سفارش تو با موفقیت ثبت شد. مبلغ سفارش هنگام تحویل کالا
+              پرداخت می‌شود.
+            </p>
+
+            <div className="payment-order">
+              <span>مبلغ قابل پرداخت هنگام تحویل</span>
+              <strong>{money(done.total)}</strong>
+            </div>
           </div>
-
-          <a
-            className="payment-support"
-            href={`https://eitaa.com/${SUPPORT_ID}`}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <b dir="ltr"> @{SUPPORT_ID} </b>
-            <span>: ارسال فیش به پشتیبانی ایتا </span>
-          </a>
-
-          <small className="payment-note">
-            لطفاً شماره سفارش را نیز همراه تصویر فیش ارسال کن.
-          </small>
-        </div>
+        )}
 
         <Link className="btn btn-primary" to="/">
           بازگشت به صفحه اصلی
         </Link>
       </div>
     );
+  }
 
-  if (!cart.length)
+  if (!cart.length) {
     return (
       <div className="wrap empty-state">
         <h2>سبد خرید خالی است</h2>
         <Link to="/products">مشاهده محصولات</Link>
       </div>
     );
+  }
 
   return (
     <div className="wrap checkout-page">
@@ -198,21 +329,53 @@ export default function Checkout() {
 
           <h3>روش پرداخت</h3>
 
-          <label className="payment-option">
-            <input
-              type="radio"
-              name="paymentMethod"
-              value="cash_on_delivery"
-              checked={form.paymentMethod === "cash_on_delivery"}
-              onChange={change}
-            />{" "}
-            پرداخت هنگام تحویل
-            <small>هماهنگی پرداخت با فروشگاه</small>
-          </label>
+          {settingsLoading ? (
+            <p>در حال دریافت روش‌های پرداخت...</p>
+          ) : !hasPaymentMethod ? (
+            <div className="form-error">
+              در حال حاضر هیچ روش پرداختی فعال نیست. لطفاً با فروشگاه تماس
+              بگیر.
+            </div>
+          ) : (
+            <div className="payment-methods">
+              {paymentMethods.online && (
+                <label className="payment-option">
+                  <input
+                    type="radio"
+                    name="paymentMethod"
+                    value="online"
+                    checked={form.paymentMethod === "online"}
+                    onChange={change}
+                  />
+                  پرداخت کارت‌به‌کارت
+                  <small>
+                    واریز مبلغ سفارش و ارسال تصویر فیش برای پشتیبانی
+                  </small>
+                </label>
+              )}
+
+              {paymentMethods.cashOnDelivery && (
+                <label className="payment-option">
+                  <input
+                    type="radio"
+                    name="paymentMethod"
+                    value="cash_on_delivery"
+                    checked={form.paymentMethod === "cash_on_delivery"}
+                    onChange={change}
+                  />
+                  پرداخت هنگام تحویل
+                  <small>پرداخت مبلغ سفارش هنگام دریافت کالا</small>
+                </label>
+              )}
+            </div>
+          )}
 
           {error && <div className="form-error">{error}</div>}
 
-          <button className="btn btn-primary full-btn" disabled={busy}>
+          <button
+            className="btn btn-primary full-btn"
+            disabled={busy || settingsLoading || !hasPaymentMethod}
+          >
             {busy ? "در حال ثبت سفارش..." : "ثبت نهایی سفارش"}
             <ArrowLeft />
           </button>
@@ -224,7 +387,9 @@ export default function Checkout() {
           {cart.map((p) => (
             <div className="checkout-line" key={p.cartKey || p._id}>
               <span>
-                {p.name}{p.variantLabel ? ` (${p.variantLabel})` : ""} × {p.quantity.toLocaleString("fa-IR")}
+                {p.name}
+                {p.variantLabel ? ` (${p.variantLabel})` : ""} ×{" "}
+                {p.quantity.toLocaleString("fa-IR")}
               </span>
               <b>{money(p.price * p.quantity)}</b>
             </div>
@@ -242,7 +407,7 @@ export default function Checkout() {
 
           <div className="summary-total">
             <span>مبلغ نهایی</span>
-            <b>{money(subtotal + shipping)}</b>
+            <b>{money(total)}</b>
           </div>
         </aside>
       </div>

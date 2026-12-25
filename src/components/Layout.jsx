@@ -11,20 +11,41 @@ import {
   LogIn,
 } from "lucide-react";
 import { useShop } from "../context/ShopContext";
-import { money, imageUrl } from "../api";
-import { useState } from "react";
+import api, { money, imageUrl } from "../api";
+import { useEffect, useState } from "react";
 
 export function Header() {
   const { count } = useShop();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [freeShippingThreshold, setFreeShippingThreshold] = useState(1500000);
+
   const close = () => setMenuOpen(false);
+
+  useEffect(() => {
+    let active = true;
+
+    api
+      .get("/settings/shipping")
+      .then(({ data }) => {
+        if (active && Number.isFinite(Number(data.freeShippingThreshold))) {
+          setFreeShippingThreshold(Number(data.freeShippingThreshold));
+        }
+      })
+      .catch((error) => {
+        console.error("Could not load shipping settings:", error);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   return (
     <>
       <div className="topline">
         <span>کیفیت، در جزئیات است</span>
         <i />
-        ارسال رایگان برای سفارش‌های بالای ۱,۵۰۰,۰۰۰ تومان
+        ارسال رایگان برای سفارش‌های بالای {money(freeShippingThreshold)}
         <span className="topline-en">ABOTORAB / GOODNESS GATHERED</span>
       </div>
 
@@ -112,11 +133,9 @@ export function Footer() {
             </span>
           </Link>
 
-          <p>
-            انتخابی خوش‌طعم از دل طبیعت؛ همراه شما برای لحظه‌های ساده و
-            دوست‌داشتنی.
+          <p dir="rtl">
+            تهران، حکیمیه، کوی دانشگاه، فاز ۲، مجتمع تجاری لاله، بلوار شهیدان
           </p>
-
           <span className="footer-motto">GOODNESS, GATHERED.</span>
         </div>
 
@@ -136,9 +155,14 @@ export function Footer() {
 
         <div>
           <h4>همراه شما هستیم</h4>
-          <p>شنبه تا پنجشنبه، ۹ تا ۱۸</p>
-          <p dir="ltr">۰۹۱۲ ۱۲۳ ۴۵۶۷</p>
-          <a href="https://instagram.com" className="social">
+          <p>شنبه تا پنجشنبه: ۹ تا ۱۳:۴۵ و ۱۶:۱۵ تا ۲۱</p>
+          <p dir="ltr">۰۹۳۷ ۱۱۸ ۶۰۰۰</p>{" "}
+          <a
+            href="https://www.instagram.com/abutorabnuts/"
+            className="social"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
             <Instagram size={17} />
             اینستاگرام
           </a>

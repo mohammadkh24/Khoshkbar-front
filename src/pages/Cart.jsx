@@ -1,12 +1,52 @@
+
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Trash2, Minus, Plus, ArrowLeft, ShoppingBag } from "lucide-react";
 import { useShop } from "../context/ShopContext";
-import { money, imageUrl } from "../api";
+import api, { money, imageUrl } from "../api";
 
 export default function Cart() {
   const { cart, update, remove, subtotal } = useShop();
 
-  const shipping = subtotal >= 1500000 || subtotal === 0 ? 0 : 75000;
+  const [shippingSettings, setShippingSettings] = useState({
+    shippingCost: 75000,
+    freeShippingThreshold: 1500000,
+  });
+
+  useEffect(() => {
+    let active = true;
+
+    api
+      .get("/settings/shipping")
+      .then(({ data }) => {
+        if (active) {
+          setShippingSettings({
+            shippingCost: Number(data.shippingCost) || 0,
+            freeShippingThreshold:
+              Number(data.freeShippingThreshold) || 0,
+          });
+        }
+      })
+      .catch((error) => {
+        console.error("Could not load shipping settings:", error);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const { shippingCost, freeShippingThreshold } = shippingSettings;
+
+  const shipping =
+    subtotal === 0 || subtotal >= freeShippingThreshold
+      ? 0
+      : shippingCost;
+
+  const remainingForFreeShipping = Math.max(
+    0,
+    freeShippingThreshold - subtotal
+  );
 
   return (
     <div className="wrap cart-page">
@@ -105,9 +145,9 @@ export default function Cart() {
             </div>
 
             <small>
-              {subtotal < 1500000
+              {remainingForFreeShipping > 0
                 ? `با خرید ${money(
-                    1500000 - subtotal
+                    remainingForFreeShipping
                   )} بیشتر، ارسال رایگان می‌شود.`
                 : "هزینه ارسال برای شما رایگان شد."}
             </small>

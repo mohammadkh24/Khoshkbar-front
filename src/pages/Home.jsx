@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -12,11 +13,13 @@ import {
   Star,
   MoveUpLeft,
   MessageCircle,
+  Phone,
 } from "lucide-react";
 import api, { imageUrl } from "../api";
 import { ProductCard } from "../components/Layout";
 
 const SUPPORT_ID = "abutorab1001";
+const SUPPORT_PHONE = "09371186000";
 
 const fallbackCategories = [
   {
@@ -335,6 +338,7 @@ export default function Home() {
         </div>
       </section>
 
+      {/* Eitaa Support - Bottom Right */}
       <a
         href={`https://eitaa.com/${SUPPORT_ID}`}
         target="_blank"
@@ -342,13 +346,44 @@ export default function Home() {
         className={`home-support ${showSupport ? "is-expanded" : ""}`}
         aria-label="پشتیبانی ایتا"
         dir="rtl"
+        style={{
+          position: "fixed",
+          bottom: "24px",
+          right: "24px",
+          left: "auto",
+          zIndex: 1000,
+        }}
       >
         <MessageCircle size={19} />
-
         <span className="home-support-label">پشتیبانی ایتا</span>
-
         <b dir="ltr">@{SUPPORT_ID}</b>
       </a>
+
+      {/* Phone - Bottom Left */}
+      <a
+  href={`tel:${SUPPORT_PHONE}`}
+  aria-label="تماس با خشکبار ابوتراب"
+  dir="rtl"
+  className={`home-support home-phone-support ${
+    showSupport ? "is-expanded" : ""
+  }`}  style={{
+//     width: "auto",
+// padding: "10px 12px",
+    position: "fixed",
+    bottom: "24px",
+    left: "24px",
+    right: "auto",
+    zIndex: 1000,
+    flexDirection: "row-reverse",
+    padding: "10px 13px",
+    minHeight: "42px",
+    fontSize: "12px",
+  }}
+>
+  <Phone size={19} />
+  <span className="home-support-label">تماس با ما</span>
+  <b dir="ltr">۰۹۳۷ ۱۱۸ ۶۰۰۰</b>
+</a>
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import {
   LayoutDashboard,
@@ -19,6 +19,8 @@ import {
   Volume2,
   VolumeX,
   ShoppingBag,
+  Settings,
+  CheckCircle2,
 } from "lucide-react";
 import api, { money, imageUrl } from "../api";
 
@@ -67,6 +69,22 @@ const statusNames = {
   delivered: "تحویل شده",
   cancelled: "لغو شده",
 };
+
+const paymentMethodNames = {
+  online: "پرداخت آنلاین (کارت‌به‌کارت)",
+  cash_on_delivery: "پرداخت درب منزل",
+};
+
+const paymentStatusNames = {
+  pending: "در انتظار تأیید پرداخت",
+  unpaid: "پرداخت نشده",
+  paid: "پرداخت تأیید شده",
+  failed: "پرداخت ناموفق",
+};
+
+const getPaymentStatus = (order) =>
+  order.paymentStatus ||
+  (order.paymentMethod === "cash_on_delivery" ? "unpaid" : "pending");
 
 export function AdminLogin() {
   const [email, setEmail] = useState("admin@example.com");
@@ -144,6 +162,17 @@ export function Admin() {
   const [products, setProducts] = useState([]);
   const [cats, setCats] = useState([]);
   const [orders, setOrders] = useState([]);
+
+  const [storeSettings, setStoreSettings] = useState({
+    shippingCost: "75000",
+    freeShippingThreshold: "1500000",
+    paymentMethods: {
+      online: true,
+      cashOnDelivery: false,
+    },
+  });
+
+  const [settingsSaving, setSettingsSaving] = useState(false);
   const [productModal, setProductModal] = useState(false);
   const [categoryModal, setCategoryModal] = useState(false);
   const [productEdit, setProductEdit] = useState(null);
@@ -187,17 +216,29 @@ export function Admin() {
 
   const load = async () => {
     try {
-      const [s, p, c, o] = await Promise.all([
+      const [s, p, c, o, settings] = await Promise.all([
         api.get("/admin/stats"),
         api.get("/admin/products"),
         api.get("/admin/categories"),
         api.get("/admin/orders"),
+        api.get("/admin/settings"),
       ]);
 
       setStats(s.data);
       setProducts(p.data);
       setCats(c.data);
       setOrders(o.data);
+
+      setStoreSettings({
+        shippingCost: String(settings.data.shippingCost ?? 75000),
+        freeShippingThreshold: String(
+          settings.data.freeShippingThreshold ?? 1500000
+        ),
+        paymentMethods: {
+          online: settings.data.paymentMethods?.online ?? true,
+          cashOnDelivery: settings.data.paymentMethods?.cashOnDelivery ?? false,
+        },
+      });
     } catch (e) {
       if (e.response?.status === 401) {
         localStorage.removeItem("daneh_admin_token");
@@ -544,13 +585,87 @@ export function Admin() {
     }
   };
 
+  const saveStoreSettings = async (event) => {
+    event.preventDefault();
+    setSettingsSaving(true);
+    setMessage("");
+
+    try {
+      const shippingCost = Number(storeSettings.shippingCost);
+      const freeShippingThreshold = Number(storeSettings.freeShippingThreshold);
+
+      if (
+        !Number.isFinite(shippingCost) ||
+        shippingCost < 0 ||
+        !Number.isFinite(freeShippingThreshold) ||
+        freeShippingThreshold < 0
+      ) {
+        setMessage("مقادیر هزینه ارسال باید عددی معتبر و صفر یا بیشتر باشند.");
+        return;
+      }
+
+      if (
+        !storeSettings.paymentMethods.online &&
+        !storeSettings.paymentMethods.cashOnDelivery
+      ) {
+        setMessage("حداقل یکی از روش‌های پرداخت باید فعال باشد.");
+        return;
+      }
+
+      const { data } = await api.put("/admin/settings", {
+        shippingCost,
+        freeShippingThreshold,
+        paymentMethods: storeSettings.paymentMethods,
+      });
+
+      setStoreSettings({
+        shippingCost: String(data.settings.shippingCost),
+        freeShippingThreshold: String(data.settings.freeShippingThreshold),
+        paymentMethods: {
+          online: data.settings.paymentMethods?.online ?? true,
+          cashOnDelivery: data.settings.paymentMethods?.cashOnDelivery ?? false,
+        },
+      });
+
+      setMessage(data.message || "تنظیمات فروشگاه ذخیره شد.");
+    } catch (error) {
+      setMessage(
+        error.response?.data?.message || "ذخیره تنظیمات فروشگاه انجام نشد."
+      );
+    } finally {
+      setSettingsSaving(false);
+    }
+  };
+
   const changeStatus = async (id, status) => {
     try {
       await api.patch(`/admin/orders/${id}/status`, { status });
       setMessage("وضعیت سفارش به‌روزرسانی شد.");
-      load();
+      await load();
     } catch (e) {
       setMessage(e.response?.data?.message || "تغییر وضعیت انجام نشد.");
+    }
+  };
+
+  const changePaymentStatus = async (id, paymentStatus) => {
+    if (
+      paymentStatus === "paid" &&
+      !confirm("آیا رسید پرداخت این سفارش را بررسی و پرداخت را تأیید کرده‌ای؟")
+    ) {
+      return;
+    }
+
+    try {
+      await api.patch(`/admin/orders/${id}/payment`, {
+        paymentStatus,
+      });
+
+      setMessage("وضعیت پرداخت سفارش به‌روزرسانی شد.");
+      await load();
+    } catch (error) {
+      setMessage(
+        error.response?.data?.message || "تغییر وضعیت پرداخت انجام نشد."
+      );
     }
   };
 
@@ -572,6 +687,7 @@ export function Admin() {
             ["products", Package, "محصولات"],
             ["categories", Tags, "دسته‌بندی‌ها"],
             ["orders", ClipboardList, "سفارش‌ها"],
+            ["settings", Settings, "تنظیمات فروشگاه"],
           ].map(([id, Icon, label]) => (
             <button
               key={id}
@@ -606,6 +722,7 @@ export function Admin() {
                   products: "مدیریت محصولات",
                   categories: "دسته‌بندی‌ها",
                   orders: "سفارش‌ها",
+                  settings: "تنظیمات فروشگاه",
                 }[tab]
               }
             </h1>
@@ -712,6 +829,7 @@ export function Admin() {
               <OrdersTable
                 orders={orders.slice(0, 5)}
                 changeStatus={changeStatus}
+                changePaymentStatus={changePaymentStatus}
               />
             </section>
           </>
@@ -871,7 +989,159 @@ export function Admin() {
             <div className="panel-heading">
               <h3>مدیریت سفارش‌ها ({orders.length})</h3>
             </div>
-            <OrdersTable orders={orders} changeStatus={changeStatus} />
+
+            <OrdersTable
+              orders={orders}
+              changeStatus={changeStatus}
+              changePaymentStatus={changePaymentStatus}
+            />
+          </section>
+        )}
+
+        {tab === "settings" && (
+          <section className="admin-panel">
+            <div className="panel-heading">
+              <h3>تنظیمات فروشگاه</h3>
+            </div>
+
+            <form onSubmit={saveStoreSettings}>
+              <h4>تنظیمات هزینه ارسال</h4>
+
+              <div className="form-grid">
+                <label>
+                  هزینه ارسال (تومان)
+                  <input
+                    type="number"
+                    min="0"
+                    step="1000"
+                    required
+                    value={storeSettings.shippingCost}
+                    onChange={(event) =>
+                      setStoreSettings((current) => ({
+                        ...current,
+                        shippingCost: event.target.value,
+                      }))
+                    }
+                    placeholder="مثلاً ۷۵۰۰۰"
+                  />
+                </label>
+
+                <label>
+                  حداقل مبلغ خرید برای ارسال رایگان (تومان)
+                  <input
+                    type="number"
+                    min="0"
+                    step="1000"
+                    required
+                    value={storeSettings.freeShippingThreshold}
+                    onChange={(event) =>
+                      setStoreSettings((current) => ({
+                        ...current,
+                        freeShippingThreshold: event.target.value,
+                      }))
+                    }
+                    placeholder="مثلاً ۱۵۰۰۰۰۰"
+                  />
+                </label>
+              </div>
+
+              <p className="form-hint">
+                اگر مبلغ سبد خرید به حداقل تعیین‌شده برسد، هزینه ارسال رایگان
+                محاسبه می‌شود. برای رایگان بودن ارسال همه سفارش‌ها، حداقل مبلغ
+                را روی صفر قرار بده.
+              </p>
+
+              <div
+                style={{
+                  marginTop: 32,
+                  paddingTop: 24,
+                  borderTop: "1px solid var(--border, #e5e5e5)",
+                }}
+              >
+                <h4>روش‌های پرداخت</h4>
+
+                <p className="form-hint">
+                  مشخص کن مشتریان هنگام ثبت سفارش از کدام روش‌های پرداخت بتوانند
+                  استفاده کنند.
+                </p>
+
+                <div style={{ display: "grid", gap: 16, marginTop: 20 }}>
+                  <label
+                    className="check-label"
+                    style={{
+                      padding: 16,
+                      border: "1px solid var(--border, #e5e5e5)",
+                      borderRadius: 12,
+                    }}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={storeSettings.paymentMethods.online}
+                      onChange={(event) =>
+                        setStoreSettings((current) => ({
+                          ...current,
+                          paymentMethods: {
+                            ...current.paymentMethods,
+                            online: event.target.checked,
+                          },
+                        }))
+                      }
+                    />
+
+                    <span>
+                      <b>پرداخت آنلاین (کارت‌به‌کارت)</b>
+                      <small className="cell-sub">
+                        مشتری مبلغ سفارش را کارت‌به‌کارت می‌کند و رسید را برای
+                        پشتیبانی ارسال می‌کند.
+                      </small>
+                    </span>
+                  </label>
+
+                  <label
+                    className="check-label"
+                    style={{
+                      padding: 16,
+                      border: "1px solid var(--border, #e5e5e5)",
+                      borderRadius: 12,
+                    }}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={storeSettings.paymentMethods.cashOnDelivery}
+                      onChange={(event) =>
+                        setStoreSettings((current) => ({
+                          ...current,
+                          paymentMethods: {
+                            ...current.paymentMethods,
+                            cashOnDelivery: event.target.checked,
+                          },
+                        }))
+                      }
+                    />
+
+                    <span>
+                      <b>پرداخت درب منزل</b>
+                      <small className="cell-sub">
+                        مشتری مبلغ سفارش را هنگام تحویل پرداخت می‌کند.
+                      </small>
+                    </span>
+                  </label>
+                </div>
+
+                <p className="form-hint">
+                  حداقل یکی از روش‌های پرداخت باید فعال باشد.
+                </p>
+              </div>
+
+              <button
+                className="btn btn-primary"
+                type="submit"
+                disabled={settingsSaving}
+                style={{ marginTop: 24 }}
+              >
+                {settingsSaving ? "در حال ذخیره..." : "ذخیره تنظیمات"}
+              </button>
+            </form>
           </section>
         )}
 
@@ -1405,9 +1675,15 @@ export function Admin() {
                 <div>
                   <span>روش پرداخت</span>
                   <b>
-                    {newOrderQueue[0].paymentMethod === "cash_on_delivery"
-                      ? "پرداخت هنگام تحویل"
-                      : newOrderQueue[0].paymentMethod || "—"}
+                    {paymentMethodNames[newOrderQueue[0].paymentMethod] || "—"}
+                  </b>
+                </div>
+
+                <div>
+                  <span>وضعیت پرداخت</span>
+                  <b>
+                    {paymentStatusNames[getPaymentStatus(newOrderQueue[0])] ||
+                      "—"}
                   </b>
                 </div>
               </div>
@@ -1491,7 +1767,7 @@ function ImagePicker({ id, preview, uploading, onSelect, title }) {
   );
 }
 
-function OrdersTable({ orders, changeStatus }) {
+function OrdersTable({ orders, changeStatus, changePaymentStatus }) {
   const [expandedOrders, setExpandedOrders] = useState({});
 
   const toggleOrder = (id) => {
@@ -1510,8 +1786,10 @@ function OrdersTable({ orders, changeStatus }) {
             <th>مشتری</th>
             <th>آدرس گیرنده</th>
             <th>مبلغ</th>
+            <th>روش پرداخت</th>
+            <th>وضعیت پرداخت</th>
             <th>تاریخ</th>
-            <th>وضعیت</th>
+            <th>وضعیت سفارش</th>
           </tr>
         </thead>
 
@@ -1519,10 +1797,11 @@ function OrdersTable({ orders, changeStatus }) {
           {orders.map((o) => {
             const isExpanded = !!expandedOrders[o._id];
             const items = Array.isArray(o.items) ? o.items : [];
+            const paymentStatus = getPaymentStatus(o);
 
             return (
-              <>
-                <tr key={o._id}>
+              <Fragment key={o._id}>
+                <tr>
                   <td>
                     <b>{o.orderNumber}</b>
 
@@ -1569,7 +1848,43 @@ function OrdersTable({ orders, changeStatus }) {
 
                   <td>{money(o.total)}</td>
 
-                  <td>{new Date(o.createdAt).toLocaleDateString("fa-IR")}</td>
+                  <td>
+                    <span className="status-pill gray">
+                      {paymentMethodNames[o.paymentMethod] || "نامشخص"}
+                    </span>
+                  </td>
+
+                  <td>
+                    <span
+                      className={`status-pill ${
+                        paymentStatus === "paid"
+                          ? "green"
+                          : paymentStatus === "failed"
+                          ? "gray"
+                          : "orange"
+                      }`}
+                    >
+                      {paymentStatusNames[paymentStatus] || "نامشخص"}
+                    </span>
+
+                    {paymentStatus !== "paid" &&
+                      o.paymentMethod === "online" && (
+                        <button
+                          type="button"
+                          className="payment-confirm-btn"
+                          onClick={() => changePaymentStatus(o._id, "paid")}
+                        >
+                          <CheckCircle2 size={15} strokeWidth={2.2} />
+                          <span>تأیید پرداخت</span>
+                        </button>
+                      )}
+                  </td>
+
+                  <td>
+                    {o.createdAt
+                      ? new Date(o.createdAt).toLocaleDateString("fa-IR")
+                      : "—"}
+                  </td>
 
                   <td>
                     <div className={`status-control status-${o.status}`}>
@@ -1589,9 +1904,9 @@ function OrdersTable({ orders, changeStatus }) {
                 </tr>
 
                 {isExpanded && (
-                  <tr key={`${o._id}-details`}>
+                  <tr>
                     <td
-                      colSpan={6}
+                      colSpan={8}
                       style={{ padding: 18, whiteSpace: "normal" }}
                     >
                       <div style={{ display: "grid", gap: 16 }}>
@@ -1602,6 +1917,28 @@ function OrdersTable({ orders, changeStatus }) {
                           <small className="cell-sub" style={{ marginTop: 5 }}>
                             {items.length.toLocaleString("fa-IR")} نوع محصول
                           </small>
+                        </div>
+
+                        <div
+                          style={{
+                            display: "flex",
+                            gap: 12,
+                            flexWrap: "wrap",
+                          }}
+                        >
+                          <span>
+                            روش پرداخت:{" "}
+                            <b>
+                              {paymentMethodNames[o.paymentMethod] || "نامشخص"}
+                            </b>
+                          </span>
+
+                          <span>
+                            وضعیت پرداخت:{" "}
+                            <b>
+                              {paymentStatusNames[paymentStatus] || "نامشخص"}
+                            </b>
+                          </span>
                         </div>
 
                         {items.length > 0 ? (
@@ -1711,7 +2048,7 @@ function OrdersTable({ orders, changeStatus }) {
                     </td>
                   </tr>
                 )}
-              </>
+              </Fragment>
             );
           })}
         </tbody>

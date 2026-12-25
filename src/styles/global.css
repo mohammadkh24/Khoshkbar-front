@@ -893,7 +893,7 @@ img{display:block;max-width:100%}
 }
 
 .home-support.is-expanded {
-  width: 220px;
+  width: 180px;
 }
 
 .home-support.is-expanded .home-support-label,
@@ -1074,3 +1074,89 @@ body {
   font-weight: 700;
 }
 
+
+
+/* Store settings helper text */
+.form-hint{font-size:10px;line-height:2;color:#899187;margin:16px 0 20px}
+
+
+/* Payment Confirmation Button */
+
+.payment-confirm-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+
+  margin-top: 9px;
+  padding: 7px 12px;
+
+  border: 1px solid #c8dfcf;
+  border-radius: 9px;
+
+  background: #edf6ef;
+  color: #28633d;
+
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+
+  cursor: pointer;
+  white-space: nowrap;
+
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease,
+    transform 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.payment-confirm-btn:hover {
+  background: #dcefe1;
+  border-color: #9fc9aa;
+  color: #194d2c;
+
+  box-shadow: 0 3px 10px rgba(40, 99, 61, 0.10);
+  transform: translateY(-1px);
+}
+
+.payment-confirm-btn:active {
+  transform: translateY(0);
+  box-shadow: none;
+}
+
+.payment-confirm-btn:focus-visible {
+  outline: 2px solid #5d9b70;
+  outline-offset: 3px;
+}
+
+
+/* Phone Support - Compact Version */
+.home-phone-support {
+  width: 46px;
+  height: 46px;
+  padding: 0 11px;
+  gap: 7px;
+  flex-direction: row-reverse;
+}
+
+.home-phone-support.is-expanded {
+  width: 168px; /* قبلاً 200px */
+  padding-right: 8px;
+  padding-left: 11px;
+}
+
+.home-phone-support svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.home-phone-support .home-support-label {
+  font-size: 10px;
+}
+
+.home-phone-support b {
+  font-size: 10px;
+}
