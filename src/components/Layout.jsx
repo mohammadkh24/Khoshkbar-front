@@ -167,7 +167,6 @@ export default function Layout() {
   );
 }
 
-
 export function ProductCard({ product, index = 0 }) {
   const { add } = useShop();
   const [added, setAdded] = useState(false);
@@ -194,8 +193,7 @@ export function ProductCard({ product, index = 0 }) {
           .filter((option) => Number(option.stock) > 0)
           .map(
             (option) =>
-              Number(option.price || 0) +
-              Number(option.packagingCost || 0)
+              Number(option.price || 0) + Number(option.packagingCost || 0)
           )
       )
     : basePrice + packagingCost;
@@ -206,10 +204,7 @@ export function ProductCard({ product, index = 0 }) {
 
   const oldPrice = Number(product.compareAtPrice || 0) + packagingCost;
 
-  const hasDiscount =
-    !weighted &&
-    oldPrice > finalPrice &&
-    finalPrice > 0;
+  const hasDiscount = !weighted && oldPrice > finalPrice && finalPrice > 0;
 
   const discountPercent = hasDiscount
     ? Math.round(((oldPrice - finalPrice) / oldPrice) * 100)
@@ -263,27 +258,19 @@ export function ProductCard({ product, index = 0 }) {
         <div className="product-bottom">
           <div className="product-prices">
             {hasDiscount && (
-              <del className="product-old-price">
-                {money(oldPrice)}
-              </del>
+              <del className="product-old-price">{money(oldPrice)}</del>
             )}
 
             <strong>
-              {Number.isFinite(finalPrice)
-                ? money(finalPrice)
-                : "ناموجود"}
-              {weighted && Number.isFinite(finalPrice) && (
-                <small> از</small>
-              )}
+              {weighted && Number.isFinite(finalPrice) && <small>از </small>}
+              {Number.isFinite(finalPrice) ? money(finalPrice) : "ناموجود"}
             </strong>
           </div>
 
           <button
             onClick={handleAdd}
             disabled={
-              weighted
-                ? !hasAvailableWeight
-                : Number(product.stock) <= 0
+              weighted ? !hasAvailableWeight : Number(product.stock) <= 0
             }
             className={`add-btn ${added ? "added" : ""}`}
             aria-label="افزودن به سبد"
@@ -296,4 +283,3 @@ export function ProductCard({ product, index = 0 }) {
     </article>
   );
 }
-
